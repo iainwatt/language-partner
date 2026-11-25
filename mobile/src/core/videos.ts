@@ -165,12 +165,17 @@ export function linkVideoEntries(entries: Entry[], video: Video): { entries: Ent
   return { entries: linked ? next : entries, linked };
 }
 
+// How much of a transcript the partner is given: about half an hour of speech.
+// A 22-minute conversation is some 18,000 characters; the limit was once
+// 12,000, which left the partner without the last third of such a video.
+export const transcriptLimit = 60000;
 // What the partner is told about the video being discussed. The server adds the transcript.
 export const videoPracticeSchema = z.object({
   youtubeId: z.string().regex(/^[A-Za-z0-9_-]{6,20}$/),
   title: z.string().max(200),
-  words: z.array(z.object({ phrase: z.string().max(300), meaning: z.string().max(300) })).max(60).default([]),
-  transcript: z.string().max(12000).optional(),
+  // The words saved from it, in the order they come in the video.
+  words: z.array(z.object({ phrase: z.string().max(300), meaning: z.string().max(300) })).max(150).default([]),
+  transcript: z.string().max(transcriptLimit).optional(),
   // A few sentences on what the video is about, also added by the server.
   summary: z.string().max(1200).optional(),
 });
@@ -185,7 +190,7 @@ export function videoPractice(conversation: Conversation, entries: Entry[]): Vid
 }
 // The transcript as the partner reads it, cut to what fits in every turn.
 export const transcriptForPartner = (lines: VideoLine[]) =>
-  lines.map((line) => line.text.replace(/\s+/g, " ").trim()).join(" ").slice(0, 12000);
+  lines.map((line) => line.text.replace(/\s+/g, " ").trim()).join(" ").slice(0, transcriptLimit);
 
 // A video found by searching YouTube, before it is saved.
 export const searchResultSchema = z.object({

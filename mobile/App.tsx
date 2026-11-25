@@ -99,7 +99,7 @@ import { defaultReadingSpeed, meaningKey, restKey } from "./src/core/practice";
 import { PracticeScreen } from "./src/ui/PracticeScreen";
 import { VideoScreen, VideosScreen } from "./src/ui/VideoScreen";
 import { removeVideo, useAdmin, useVideos } from "./src/services/videos";
-import { addedToday, asksAbout, nextPoint, videoPoints, withPointPut, linksPerDay, linkVideoEntries, makeVideoConversation, savedFromLink, videoContext, videoContextId, videoPractice, youtubeId, type Video } from "./src/core/videos";
+import { addedToday, asksAbout, nextPoint, videoPoints, withPointPut, linksPerDay, linkVideoEntries, makeVideoConversation, savedFromLink, videoContext, videoContextId, youtubeId, type Video } from "./src/core/videos";
 import { RecordScreen } from "./src/ui/RecordScreen";
 import { ReadingScreen, type ReadingSource } from "./src/ui/ReadingScreen";
 import { saveReading, useReadings } from "./src/services/readings";
@@ -829,7 +829,7 @@ function LanguagePartner() {
     try {
       const { text: answer } = await replyWithCorrections([{
         id: id(), role: "user", text: "I have just watched the video. Start the conversation.", final: true, createdAt: new Date().toISOString(),
-      }], openingSettings, undefined, undefined, undefined, undefined, videoPractice(next, data!.entries), false, undefined, first);
+      }], openingSettings, undefined, undefined, undefined, undefined, { ...next.video, words: [] }, false, undefined, first);
       const openingId = id();
       // The opening question is about the first part, which is then not asked straight away again.
       await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) =>

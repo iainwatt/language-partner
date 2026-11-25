@@ -139,7 +139,7 @@ test("a video has one discussion, whose lexicon is the words saved from it", asy
   const settings = { native: "en-US", target: "ru-RU", provider: "openai", model: "gpt-5.4-mini", mode: "api", autoSpeak: false } as const;
   // Opening the discussion: the prompt as it always was, then the video with
   // its transcript, and what kind of conversation this is.
-  const opening = chatInstruction({ action: "generate", settings: { ...settings, level: { "ru-RU": "lower intermediate" } }, messages: [], video: { ...practice, transcript: "Я не понимаю. Это сложно." } } as any);
+  const opening = chatInstruction({ action: "generate", settings: { ...settings, level: { "ru-RU": "lower intermediate" } }, messages: [], video: { ...practice, words: [], transcript: "Я не понимаю. Это сложно." } } as any);
   assert.match(opening, /The learner's level in .+ is lower intermediate\./);
   // A video can have a hundred saved words, so its discussion is not given the list.
   assert.doesNotMatch(opening, /saved and is trying to learn/);
@@ -147,9 +147,12 @@ test("a video has one discussion, whose lexicon is the words saved from it", asy
   assert.doesNotMatch(opening, /SHORT TURNS|TRANSLATION:|HINTS|THEIR WORDS/);
   // On every later turn the partner still has the transcript, so it can tell
   // whether an answer is right and follow the learner off the subject and back.
-  const later = chatInstruction({ action: "generate", settings, messages: [{ id: "a", role: "assistant", text: "Тебе понравилось?", final: true, createdAt: "" }], video: { ...practice, transcript: "Я не понимаю. Это сложно." } } as any);
+  const later = chatInstruction({ action: "generate", settings, messages: [{ id: "a", role: "assistant", text: "Тебе понравилось?", final: true, createdAt: "" }], video: { ...practice, words: [], transcript: "Я не понимаю. Это сложно." } } as any);
   assert.match(later, /Its transcript: "Я не понимаю\. Это сложно\." This conversation is a comprehension check.+Say in one short sentence whether their answer matches the video, and what was said if it does not, then ask the next question\. If they want to talk about something else, go with them for a few turns at most and then come back to the video\.$/);
-  assert.doesNotMatch(later, /Start with one short question|Ask next about/);
+  assert.doesNotMatch(later, /Start with one short question|Ask next about|saved these words/);
+  // The saved words can be given too, in the order they come in the video.
+  assert.match(chatInstruction({ action: "generate", settings, messages: [], video: { ...practice, words: [{ phrase: "сложно", meaning: "difficult" }], transcript: "Это сложно." } } as any),
+    /Its transcript: "Это сложно\."\ The learner saved these words and phrases from it, in the order they come in the video: \["сложно"\]\. This conversation is a comprehension check/);
   // An ordinary chat is told the same two facts and nothing more.
   const plain = chatInstruction({ action: "generate", settings, messages: [], lexicon: [{ phrase: "не понимаю", meaning: "I don't understand" }] } as any);
   assert.ok(plain.includes("не понимаю"));
