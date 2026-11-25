@@ -111,6 +111,7 @@ import {
   recentConversations,
 } from "./src/core/conversations";
 import {
+  byRecentUse,
   contextId,
   contextEntries,
   draftConversationContext,
@@ -1604,8 +1605,7 @@ function LanguagePartner() {
                 practice.
               </Label>
             )}
-            {[...data.savedConversations]
-              .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+            {byRecentUse(data.savedConversations, data.conversations, data.entries)
               .map((context) => (
                 <View key={context.id} style={s.card}>
                   <DisplayText style={s.title}>{context.title}</DisplayText>
