@@ -179,9 +179,8 @@ async function main() {
         ].join("\n");
         questionFiles.push({ id: testCase.id, text: plain });
         const text = `### The questions written ahead\n\n\`\`\`\n${plain}\n\`\`\``;
-        console.log(`\n${plain}`);
         sections.push(text);
-        console.log(`\n${text}`);
+        console.log(`\n${plain}`);
       }
       const used = ordered.filter((word) => done.some((turn) => turn.hints.split("\n").some((line) => line.startsWith(`${word.phrase} — `)))).length;
       sections.push([
