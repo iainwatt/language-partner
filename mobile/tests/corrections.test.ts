@@ -374,3 +374,23 @@ test("hints from the learner's words are taken out of the reply and kept apart",
   assert.equal(knownHints("детская площадка — playground", saved), "");
   assert.doesNotMatch(chatInstruction({ action: "generate", settings, messages: [] } as any), /saved and is trying to learn/);
 });
+
+test("a correction that changes nothing is never shown or saved", () => {
+  const json = parseChatReply(JSON.stringify({
+    reply: "Понял.", natural: null, meant: null, speaker: null,
+    corrections: [{ said: "один год", better: "Один год.", reason: null }, { said: "его", better: "ему", reason: "dative" }],
+    misheard: [{ recognised: "код", meant: "год" }, { recognised: "год", meant: "год" }],
+  }));
+  assert.equal(json.shown, "его → ему (dative)");
+  assert.deepEqual(json.corrections.map((item) => item.said), ["его", "код"]);
+  const tagged = splitCorrections("Понял.\n<corrections>\nодин год → один год\nего → ему\n</corrections>");
+  assert.equal(tagged.shown, "его → ему");
+  assert.equal(splitCorrections("Понял.\n<corrections>\nодин год → один год\n</corrections>").shown, "");
+});
+
+test("a slip that must be understood is checked in the reply and the hidden note", () => {
+  const slip = russianCases.find((item) => item.id === "slip-sounds-like")!;
+  const reply = (text: string, meant: string | null) => JSON.stringify({ reply: text, natural: null, corrections: [], misheard: [], meant, speaker: null });
+  assert.equal(judge(slip, reply("Совсем малыш! Он уже ходит?", "I want to talk about my son. He is one year old.")).checks["slip understood"], true);
+  assert.equal(judge(slip, reply("Похоже, он один дома? Можешь уточнить?", "My son is alone.")).checks["slip understood"], false);
+});

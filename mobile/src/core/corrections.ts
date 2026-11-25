@@ -35,6 +35,10 @@ export type SplitReply = {
 
 const arrow = /\s*(?:→|->|=>|⇒)\s*/;
 const limit = (text: string) => text.trim().slice(0, 300);
+// A correction that changes no word is not a correction. Case, ё/е, stress
+// marks and punctuation are not compared: the learner spoke, they did not write.
+const words = (text: string) => text.toLowerCase().replace(/ё/g, "е").replace(/\u0301/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const changesNothing = (said: string, better: string) => words(said) === words(better);
 function fix(line: string, misheard: boolean): Correction | undefined {
   const [left, ...rest] = line.replace(/^[\s\-–•*]+/, "").split(arrow);
   let better = rest.join(" → ").trim();
@@ -42,7 +46,7 @@ function fix(line: string, misheard: boolean): Correction | undefined {
   const reason = better.match(/^(.*?\S)\s*\(([^()]+)\)\s*$/);
   if (reason) [better, note] = [reason[1], reason[2]];
   better = better.replace(/\?$/, "");
-  if (!left?.trim() || !better.trim()) return undefined;
+  if (!left?.trim() || !better.trim() || changesNothing(left, better)) return undefined;
   return { said: limit(left), better: limit(better), ...(note ? { note: limit(note) } : {}), misheard };
 }
 
@@ -86,8 +90,10 @@ export function splitCorrections(raw: string): SplitReply {
         position = !before ? "first" : !after ? "last" : "middle";
       }
       for (const line of body.split("\n").map((value) => value.trim()).filter(Boolean)) {
-        shownLines.push(line);
         const item = arrow.test(line) ? fix(line, false) : undefined;
+        // A line with an arrow that is no fix (it changes nothing) is not shown.
+        if (arrow.test(line) && !item) continue;
+        shownLines.push(line);
         if (item && corrections.length < 20) corrections.push(item);
         else if (!item && natural === undefined && !corrections.some((entry) => !entry.misheard))
           natural = limit(line.replace(/^[^:]{1,40}:\s*/, ""));
@@ -143,7 +149,7 @@ export function parseChatReply(raw: string): SplitReply {
           const said = typeof item?.said === "string" ? limit(item.said) : "";
           const better = typeof item?.better === "string" ? limit(item.better.replace(/\?$/, "")) : "";
           const note = typeof item?.reason === "string" && item.reason.trim() ? limit(item.reason) : undefined;
-          if (!said || !better) continue;
+          if (!said || !better || changesNothing(said, better)) continue;
           corrections.push({ said, better, ...(note ? { note } : {}), misheard: false });
           shownLines.push(`${said} → ${better}${note ? ` (${note})` : ""}`);
         }
@@ -151,7 +157,7 @@ export function parseChatReply(raw: string): SplitReply {
           if (corrections.length >= 20) break;
           const said = typeof item?.recognised === "string" ? limit(item.recognised) : "";
           const better = typeof item?.meant === "string" ? limit(item.meant.replace(/\?$/, "")) : "";
-          if (!said || !better) continue;
+          if (!said || !better || changesNothing(said, better)) continue;
           corrections.push({ said, better, misheard: true });
         }
         const shown = shownLines.join("\n").slice(0, 4000);
