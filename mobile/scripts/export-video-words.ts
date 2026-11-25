@@ -1,7 +1,8 @@
-// Write the words an account saved from one video to a file the video eval
-// reads, so the eval runs on a learner's real lexicon.
+// Write the words an account saved from one video, and that video's
+// transcript, to the files the video eval reads, so the eval runs on a
+// learner's real lexicon and the very video they watched.
 //   npm run export:video-words -- PROJECT_ID USER_UID "https://youtu.be/VIDEO" sabrina
-// writes evals/fixtures/sabrina.words.json. The User UID is under
+// writes evals/fixtures/sabrina.words.json and evals/fixtures/sabrina.ru.json. The User UID is under
 // Authentication > Users in the Firebase console.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -57,6 +58,22 @@ async function main() {
   const file = join("evals", "fixtures", `${name}.words.json`);
   writeFileSync(file, `${JSON.stringify(words, null, 1)}\n`);
   console.log(`Wrote ${words.length} words (${how}), in the order they were saved, to ${file}.`);
+  // The transcript the words were saved from, so the eval is about the same video.
+  for (const path of [...new Set(all.map((entry) => String(entry.target)))].map((language) => `videos/${language}/items/${id}`).concat(`users/${uid}/videos/${id}`)) {
+    const found = (await db.doc(path).get()).data();
+    if (!Array.isArray(found?.lines) || !found.lines.length) continue;
+    const video = {
+      youtubeId: id,
+      title: String(found.title ?? id),
+      language: String(found.language ?? "ru-RU"),
+      lines: found.lines.map((line: { start: number; text: string; translation?: string }) => ({ start: Number(line.start), text: String(line.text), ...(line.translation ? { translation: String(line.translation) } : {}) })),
+    };
+    const videoFile = join("evals", "fixtures", `${name}.ru.json`);
+    writeFileSync(videoFile, `${JSON.stringify(video, null, 1)}\n`);
+    console.log(`Wrote the transcript of "${video.title}" (${video.lines.length} lines) to ${videoFile}.`);
+    return;
+  }
+  console.log(`The transcript of video ${id} was not found, so ${name}.ru.json was left as it is. The eval will only be right if that file is this video.`);
 }
 void main().catch((error) => {
   console.error(error.message ?? error);

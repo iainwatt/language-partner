@@ -1,0 +1,858 @@
+[
+ {
+  "phrase": "стало ли сейчас в три года",
+  "meaning": "has it become easier now at three years old",
+  "example": {
+   "text": "стало ли сейчас в три года, – а Сабрине три года уже, – стало ли в три года тебе легче, чем когда Сабрине было два года?",
+   "translation": "Has it become easier for you now, at three years old — and Sabrina is already three — has it become easier at three than when Sabrina was two?"
+  }
+ },
+ {
+  "phrase": "сознательный",
+  "meaning": "conscious",
+  "example": {
+   "text": "Юля: Да, потому что в три года ребёнок уже гораздо более сознательный, осознанный, понимающий тебя,",
+   "translation": "Yulia: Yes, because at three years old a child is already much more conscious, aware, and able to understand you,"
+  }
+ },
+ {
+  "phrase": "осознанный",
+  "meaning": "aware",
+  "example": {
+   "text": "Юля: Да, потому что в три года ребёнок уже гораздо более сознательный, осознанный, понимающий тебя,",
+   "translation": "Yulia: Yes, because at three years old a child is already much more conscious, aware, and able to understand you,"
+  }
+ },
+ {
+  "phrase": "понимающий",
+  "meaning": "understanding",
+  "example": {
+   "text": "Юля: Да, потому что в три года ребёнок уже гораздо более сознательный, осознанный, понимающий тебя,",
+   "translation": "Yulia: Yes, because by the age of three, a child is already much more aware, conscious, and able to understand you,"
+  }
+ },
+ {
+  "phrase": "способный выразить какие-то свои желания.",
+  "meaning": "capable of expressing some of his desires.",
+  "example": {
+   "text": "часто способный выразить какие-то свои желания.",
+   "translation": "often able to express some of his own desires."
+  }
+ },
+ {
+  "phrase": "гораздо проще договариваться",
+  "meaning": "it’s much easier to make agreements",
+  "example": {
+   "text": "И так уже гораздо проще договариваться, гораздо проще находить какую-то интересную совместную деятельность с ребёнком.",
+   "translation": "And that already makes it much easier to reach agreements, much easier to find some interesting joint activity with the child."
+  }
+ },
+ {
+  "phrase": "деятельность",
+  "meaning": "activity",
+  "example": {
+   "text": "И так уже гораздо проще договариваться, гораздо проще находить какую-то интересную совместную деятельность с ребёнком.",
+   "translation": "And so it’s already much easier to reach agreements, much easier to find some kind of interesting joint activity with the child."
+  }
+ },
+ {
+  "phrase": "совместную деятельность",
+  "meaning": "joint activity",
+  "example": {
+   "text": "И так уже гораздо проще договариваться, гораздо проще находить какую-то интересную совместную деятельность с ребёнком.",
+   "translation": "And so it’s already much easier to reach agreements, much easier to find some interesting shared activity with the child."
+  }
+ },
+ {
+  "phrase": "находить какую-то",
+  "meaning": "finding some kind of",
+  "example": {
+   "text": "И так уже гораздо проще договариваться, гораздо проще находить какую-то интересную совместную деятельность с ребёнком.",
+   "translation": "And that already makes it much easier to reach an agreement, much easier to find some kind of interesting shared activity with the child."
+  }
+ },
+ {
+  "phrase": "она понимает, когда вы куда-то идёте",
+  "meaning": "she understands when you’re going somewhere",
+  "example": {
+   "text": "Макс: Например?\nЮля: Ну, смотри, например, сейчас она понимает, когда вы куда-то идёте, да.",
+   "translation": "Max: For example?\nYulia: Well, look, for example, right now she understands when you’re going somewhere, right."
+  }
+ },
+ {
+  "phrase": "не просто берётся и переносится туда",
+  "meaning": "not just taken and moved there",
+  "example": {
+   "text": "То есть она не просто берётся и переносится туда, а вы с ней договариваетесь, она идёт, и она очень радуется всему.",
+   "translation": "So she doesn’t just get picked up and taken there; you make an agreement with her, she goes, and she’s very happy about everything."
+  }
+ },
+ {
+  "phrase": "она очень радуется всему.",
+  "meaning": "She is very happy about everything.",
+  "example": {
+   "text": "То есть она не просто берётся и переносится туда, а вы с ней договариваетесь, она идёт, и она очень радуется всему.",
+   "translation": "That is, she’s not just simply picked up and moved there; you talk it over with her, she goes, and she’s very happy about everything."
+  }
+ },
+ {
+  "phrase": "если это что-то интересное для неё",
+  "meaning": "if it’s something interesting to her",
+  "example": {
+   "text": "Юля: Да, она понимает, что будет происходить, и прикольно, что, если это что-то интересное для неё, она прям способна ждать.",
+   "translation": "Yulia: Yes, she understands what is going to happen, and it’s cool that if it’s something interesting for her, she can actually wait."
+  }
+ },
+ {
+  "phrase": "она прям способна ждать",
+  "meaning": "she can actually wait",
+  "example": {
+   "text": "Юля: Да, она понимает, что будет происходить, и прикольно, что, если это что-то интересное для неё, она прям способна ждать.",
+   "translation": "Yulia: Yes, she understands what’s going to happen, and it’s nice that if it’s something interesting to her, she’s really able to wait."
+  }
+ },
+ {
+  "phrase": "и как-то пообщаться с Дед Морозом",
+  "meaning": "and somehow talk to Ded Moroz",
+  "example": {
+   "text": "Макс: Деду Морозу.\nЮля: Деду Морозу. И нужно было 40 минут простоять в очереди, чтобы сфотографироваться и как-то пообщаться с Дед Морозом.",
+   "translation": "Max: To Father Frost.  \nYulia: To Father Frost. And you had to stand in line for 40 minutes just to take a photo and somehow talk to Father Frost."
+  }
+ },
+ {
+  "phrase": "нужно приходить чуть заранее",
+  "meaning": "you need to arrive a little early",
+  "example": {
+   "text": "И туда нужно приходить чуть заранее, потому что короли и их процессия поедут по проспекту, и все лучшие места занимаются заранее.",
+   "translation": "And you need to arrive a little early because the kings and their procession will go down the avenue, and all the best spots are taken in advance."
+  }
+ },
+ {
+  "phrase": "занимаются заранее",
+  "meaning": "are taken in advance",
+  "example": {
+   "text": "И туда нужно приходить чуть заранее, потому что короли и их процессия поедут по проспекту, и все лучшие места занимаются заранее.",
+   "translation": "And you need to arrive there a little early, because the kings and their procession will go down the avenue, and all the best spots are taken in advance."
+  }
+ },
+ {
+  "phrase": "все лучшие места",
+  "meaning": "all the best seats",
+  "example": {
+   "text": "И туда нужно приходить чуть заранее, потому что короли и их процессия поедут по проспекту, и все лучшие места занимаются заранее.",
+   "translation": "And you need to arrive there a little early, because the kings and their procession will go down the avenue, and all the best spots are taken in advance."
+  }
+ },
+ {
+  "phrase": "все лучшие места занимаются заранее",
+  "meaning": "All the best places are taken in advance.",
+  "example": {
+   "text": "И туда нужно приходить чуть заранее, потому что короли и их процессия поедут по проспекту, и все лучшие места занимаются заранее.",
+   "translation": "And you need to get there a little early, because the kings and their procession will go down the avenue, and all the best spots are taken in advance."
+  }
+ },
+ {
+  "phrase": "Мы остаёмся",
+  "meaning": "We’re staying",
+  "example": {
+   "text": "Сабрина сказала: «Мы остаёмся», – и она не убегала, там, не плакала, она стояла и ждала, когда поедут короли. Это прикольно.",
+   "translation": "Sabrina said, “We’re staying,” and she didn’t run away there, didn’t cry; she stood and waited for the kings to go. That’s cool."
+  }
+ },
+ {
+  "phrase": "как ты ощущаешь",
+  "meaning": "how do you feel about it",
+  "example": {
+   "text": "Юля: А как ты ощущаешь сейчас, когда Сабрине вот через три дня исполняется три года, как сейчас тебе с ней?",
+   "translation": "Yulia: And how do you feel now, with Sabrina turning three in three days—how is it with her right now?"
+  }
+ },
+ {
+  "phrase": "исполняется три года",
+  "meaning": "turns three years old",
+  "example": {
+   "text": "Юля: А как ты ощущаешь сейчас, когда Сабрине вот через три дня исполняется три года, как сейчас тебе с ней?",
+   "translation": "Yulia: And how do you feel now, with Sabrina’s third birthday coming up in three days—how are things with her now?"
+  }
+ },
+ {
+  "phrase": "Проще или сложнее",
+  "meaning": "Easier or harder",
+  "example": {
+   "text": "Проще или сложнее, чем было?",
+   "translation": "Easier or harder than it was?"
+  }
+ },
+ {
+  "phrase": "вместе позаниматься",
+  "meaning": "do something together",
+  "example": {
+   "text": "Ну, то есть я… Наверное… наверное, с Сабриной стало действительно легче, потому что мы можем с ней чем-то интересным вместе позаниматься.",
+   "translation": "Well, I mean, I… I guess… I guess it really got easier with Sabrina, because we can do something interesting together with her."
+  }
+ },
+ {
+  "phrase": "складываем",
+  "meaning": "assemble",
+  "example": {
+   "text": "Например, мы с ней иногда складываем что-то… собираем что-то из конструктора; иногда мы с ней пазлы собираем, она очень любит пазлы;",
+   "translation": "For example, sometimes she and I put something together… build something from a construction set; sometimes she and I put together puzzles, she really likes puzzles;"
+  }
+ },
+ {
+  "phrase": "мы с ней иногда складываем что-то",
+  "meaning": "Sometimes she and I put something together",
+  "example": {
+   "text": "Например, мы с ней иногда складываем что-то… собираем что-то из конструктора; иногда мы с ней пазлы собираем, она очень любит пазлы;",
+   "translation": "For example, sometimes she and I put something together… build something from a construction set; sometimes she and I do puzzles, she really loves puzzles;"
+  }
+ },
+ {
+  "phrase": "мы с ней пазлы собираем",
+  "meaning": "she and I put together puzzles",
+  "example": {
+   "text": "Например, мы с ней иногда складываем что-то… собираем что-то из конструктора; иногда мы с ней пазлы собираем, она очень любит пазлы;",
+   "translation": "For example, sometimes she and I put something together… assemble something from a construction set; sometimes she and I do puzzles, she really loves puzzles;"
+  }
+ },
+ {
+  "phrase": "появились",
+  "meaning": "appeared",
+  "example": {
+   "text": "То есть появились какие-то осмысленные игры, такие уже ролевые игры: там, вот поезд едет, построить железную дорогу.",
+   "translation": "That is, some meaningful games appeared, already such role-playing games: like, a train is going, build a railroad."
+  }
+ },
+ {
+  "phrase": "осмысленные",
+  "meaning": "meaningful",
+  "example": {
+   "text": "То есть появились какие-то осмысленные игры, такие уже ролевые игры: там, вот поезд едет, построить железную дорогу.",
+   "translation": "So there were some meaningful games, already role-playing games: there, like, a train is coming, build a railroad."
+  }
+ },
+ {
+  "phrase": "появились какие-то осмысленные игры",
+  "meaning": "some meaningful games appeared",
+  "example": {
+   "text": "То есть появились какие-то осмысленные игры, такие уже ролевые игры: там, вот поезд едет, построить железную дорогу.",
+   "translation": "So, some meaningful games appeared, like role-playing games: for example, a train is moving, build a railway."
+  }
+ },
+ {
+  "phrase": "она вместе с тобой как долго может кататься!",
+  "meaning": "she can ride with you for so long!",
+  "example": {
+   "text": "Юля: И на велосипеде она вместе с тобой как долго может кататься!",
+   "translation": "Yulia: And on a bicycle, she can ride along with you for quite a long time!"
+  }
+ },
+ {
+  "phrase": "однозначно с ней стало интереснее",
+  "meaning": "definitely it became more interesting with her",
+  "example": {
+   "text": "Поэтому, да, однозначно с ней стало интереснее гулять, играть, проводить время.",
+   "translation": "So yes, it definitely became more interesting to go for walks, play, and spend time with her."
+  }
+ },
+ {
+  "phrase": "проясним ещё раз.",
+  "meaning": "Let’s clarify it once again.",
+  "example": {
+   "text": "Вообще, какая ситуация с языками у Сабрины давай проясним ещё раз.",
+   "translation": "In general, what’s the situation with Sabrina’s languages? Let’s clarify once again."
+  }
+ },
+ {
+  "phrase": "основной язык ",
+  "meaning": "main language",
+  "example": {
+   "text": "Юля: У Сабрины основной язык всё-таки, наверное, русский, потому что с нами дома она общается на русском языке,",
+   "translation": "Yulia: Sabrina’s main language is probably Russian after all, because at home she communicates with us in Russian,"
+  }
+ },
+ {
+  "phrase": "основной язык всё-таки, наверное, русский",
+  "meaning": "the main language is probably Russian after all",
+  "example": {
+   "text": "Юля: У Сабрины основной язык всё-таки, наверное, русский, потому что с нами дома она общается на русском языке,",
+   "translation": "Yulia: Sabrina’s main language is probably still Russian, because she speaks Russian with us at home,"
+  }
+ },
+ {
+  "phrase": "То есть воспитатели в садике говорят,",
+  "meaning": "So the teachers at the kindergarten say,",
+  "example": {
+   "text": "И там она понимает всё, что ей говорят. То есть воспитатели в садике говорят, что она сто процентов всё понимает.",
+   "translation": "And there she understands everything they tell her. That is, the daycare teachers say that she understands everything, one hundred percent."
+  }
+ },
+ {
+  "phrase": "отдельные слова",
+  "meaning": "individual words",
+  "example": {
+   "text": "Она использует отдельные слова на испанском. Она может считать.",
+   "translation": "She uses separate words in Spanish. She can count."
+  }
+ },
+ {
+  "phrase": "скорее всего, она использует верные слова",
+  "meaning": "most likely, she uses the right words",
+  "example": {
+   "text": "Юля: Хотя в садике, скорее всего, она использует верные слова для обозначения каких-то штук.",
+   "translation": "Yulia: Although at kindergarten, she most likely uses the correct words to refer to certain things."
+  }
+ },
+ {
+  "phrase": "для обозначения каких-то штук",
+  "meaning": "to refer to certain things",
+  "example": {
+   "text": "Юля: Хотя в садике, скорее всего, она использует верные слова для обозначения каких-то штук.",
+   "translation": "Yulia: Although at daycare, she probably uses the right words to refer to some things."
+  }
+ },
+ {
+  "phrase": "потому что в целом общее правило такое",
+  "meaning": "because, in general, the rule is that",
+  "example": {
+   "text": "Вот. Но мы не занимаемся с ней испанским дома, потому что в целом общее правило такое, что, если ты живёшь в одной среде с испанским языком,",
+   "translation": "Here. But we don’t work on Spanish with her at home, because in general the rule is that if you live in an environment where Spanish is spoken,"
+  }
+ },
+ {
+  "phrase": "то постепенно, по мере взросления ребёнка",
+  "meaning": "then gradually, as the child grows up",
+  "example": {
+   "text": "например, а ваш язык родной – это русский, и вы хотите, чтобы у ребёнка он был, то постепенно, по мере взросления ребёнка,",
+   "translation": "for example, if your native language is Russian, and you want your child to have it, then gradually, as the child grows up,"
+  }
+ },
+ {
+  "phrase": "на более долгое время,",
+  "meaning": "for a longer period of time,",
+  "example": {
+   "text": "Потому что, когда будет, там, садик более, такой, полноценный, на более долгое время, когда будет школа,",
+   "translation": "Because when there is, you know, a more full-fledged kindergarten, for a longer period, when there is school,"
+  }
+ },
+ {
+  "phrase": "полноценный",
+  "meaning": "full-fledged",
+  "example": {
+   "text": "Потому что, когда будет, там, садик более, такой, полноценный, на более долгое время, когда будет школа,",
+   "translation": "Because when there will be, like, a more полноценный kindergarten, for a longer period of time, when there will be school,"
+  }
+ },
+ {
+  "phrase": "язык среды.",
+  "meaning": "the local language.",
+  "example": {
+   "text": "у ребёнка основным языком будет становиться язык среды.",
+   "translation": "The child’s primary language will become the language of the surrounding environment."
+  }
+ },
+ {
+  "phrase": "как будто бы непонятно зачем",
+  "meaning": "as if it’s not clear why",
+  "example": {
+   "text": "Макс: Ну да. Ну и… то есть как будто бы непонятно зачем… во-первых, какой-то ещё иностранный язык типа английского…",
+   "translation": "Max: Yeah, right. And… I mean, it’s kind of unclear why… first of all, some other foreign language like English…"
+  }
+ },
+ {
+  "phrase": "взаимодействует с двумя языками",
+  "meaning": "interacts with two languages",
+  "example": {
+   "text": "когда он… ну, когда ему три или четыре года, и когда он и так взаимодействует с двумя языками, мне кажется абсолютно какой-то, ну, бесполезной идеей.",
+   "translation": "when he… well, when he’s three or four years old, and when he’s already interacting with two languages, it seems to me like a completely, well, pointless idea."
+  }
+ },
+ {
+  "phrase": "тут думать даже не о чем.",
+  "meaning": "There’s really nothing to think about here.",
+  "example": {
+   "text": "но просто если у тебя на это нет времени и ресурсов, то, ну, как бы тут думать даже не о чем.",
+   "translation": "but if you simply don’t have the time and resources for it, then, well, there’s really nothing to think about here."
+  }
+ },
+ {
+  "phrase": "не выговаривает пока что правильно",
+  "meaning": "does not pronounce correctly yet",
+  "example": {
+   "text": "которые с ней происходили. Это не всегда понятно на сто процентов – у неё есть некоторые звуки, которые она не выговаривает пока что правильно,",
+   "translation": "which were happening to her. It is not always 100 percent clear — she has some sounds that she still doesn’t pronounce correctly,"
+  }
+ },
+ {
+  "phrase": "речь её прогрессирует.",
+  "meaning": "Her speech is progressing.",
+  "example": {
+   "text": "но, на самом деле, мы видим, что речь её прогрессирует.",
+   "translation": "But, in fact, we see that her speech is improving."
+  }
+ },
+ {
+  "phrase": "вроде как стало легче",
+  "meaning": "it seems to have gotten easier",
+  "example": {
+   "text": "Юля: Макс, мы вот поговорили, что с Сабриной вроде как стало легче, чем раньше, но наверняка есть какие-то сложности.",
+   "translation": "Yulia: Max, we just talked about how things with Sabrina seem to have gotten easier than before, but there are definitely some difficulties."
+  }
+ },
+ {
+  "phrase": "по причине ребёнка",
+  "meaning": "because of the child",
+  "example": {
+   "text": "Знаешь, вот в её трёхлетие я понимаю, что мне сложно отделить, где сложность по причине ребёнка,",
+   "translation": "You know, now that she’s turning three, I realize that it’s hard for me to separate what’s difficult because of the child,"
+  }
+ },
+ {
+  "phrase": "мне сложно отделить",
+  "meaning": "it’s hard for me to separate it",
+  "example": {
+   "text": "Знаешь, вот в её трёхлетие я понимаю, что мне сложно отделить, где сложность по причине ребёнка,",
+   "translation": "You know, now that she’s turning three, I realize that it’s hard for me to separate what’s difficult because of the child,"
+  }
+ },
+ {
+  "phrase": "разная куча проблем",
+  "meaning": "a variety of problems",
+  "example": {
+   "text": "что вот, ну, есть разная куча проблем… ну, не проблем, но дел, которые нужно решать.",
+   "translation": "that there are all sorts of problems… well, not problems, but things that need to be dealt with."
+  }
+ },
+ {
+  "phrase": "другие дела, которые нужно решать?",
+  "meaning": "other matters that need to be dealt with?",
+  "example": {
+   "text": "или это потому, что у нас есть другие дела, которые нужно решать?",
+   "translation": "Or is it because we have other matters to deal with?"
+  }
+ },
+ {
+  "phrase": "всем прочим",
+  "meaning": "evrything else",
+  "example": {
+   "text": "бескомпромиссной испанской бюрократией и всем прочим, то, честно говоря, я как-то вот…",
+   "translation": "with the uncompromising Spanish bureaucracy and everything else, then, honestly, I sort of…"
+  }
+ },
+ {
+  "phrase": "с ребёнком взаимодействовать",
+  "meaning": "to interact with the child",
+  "example": {
+   "text": "которые надо решить, с ребёнком взаимодействовать становится тоже сложнее, потому что это взаимодействие не столько даёт тебе ресурс, сколько забирает.",
+   "translation": "which need to be dealt with, it also becomes harder to interact with a child, because this interaction doesn’t so much give you energy as take it away."
+  }
+ },
+ {
+  "phrase": "чтобы разруливать",
+  "meaning": "to handle and sort out",
+  "example": {
+   "text": "И для того, чтобы разруливать те проблемы, которые есть у трёхлетки, тебе нужно много ресурса внутреннего.",
+   "translation": "And in order to handle the problems that a three-year-old has, you need a lot of inner resources."
+  }
+ },
+ {
+  "phrase": "чтобы разруливать те проблемы",
+  "meaning": "to deal with those problems",
+  "example": {
+   "text": "И для того, чтобы разруливать те проблемы, которые есть у трёхлетки, тебе нужно много ресурса внутреннего.",
+   "translation": "And in order to handle the problems that a three-year-old has, you need a lot of inner resources."
+  }
+ },
+ {
+  "phrase": "трёхлетки",
+  "meaning": "three-year-old",
+  "example": {
+   "text": "И для того, чтобы разруливать те проблемы, которые есть у трёхлетки, тебе нужно много ресурса внутреннего.",
+   "translation": "And in order to handle the problems that a three-year-old has, you need a lot of inner resources."
+  }
+ },
+ {
+  "phrase": "много особенностей поведения ребёнка",
+  "meaning": "many behavioral characteristics of a child",
+  "example": {
+   "text": "Есть такое понятие, как кризис трёх лет, и с этим связано много особенностей поведения ребёнка.",
+   "translation": "There is a concept called the three-year crisis, and many aspects of a child’s behavior are associated with it."
+  }
+ },
+ {
+  "phrase": "впадать в просто дикую фрустрацию",
+  "meaning": "to fall into just wild frustration",
+  "example": {
+   "text": "например, ребёнок может впадать в просто дикую фрустрацию из-за какой-то мелочи, ну, как нам… для нас это мелочь.",
+   "translation": "for example, a child can fall into just wild frustration over some little thing, well, like to us… for us it’s a little thing."
+  }
+ },
+ {
+  "phrase": "какой-то мелочи",
+  "meaning": "some trivial thing",
+  "example": {
+   "text": "например, ребёнок может впадать в просто дикую фрустрацию из-за какой-то мелочи, ну, как нам… для нас это мелочь.",
+   "translation": "for example, a child can fall into just wild frustration over some little thing, well, like for us… for us it’s a little thing."
+  }
+ },
+ {
+  "phrase": "справляться с эмоциями",
+  "meaning": "to cope with emotions",
+  "example": {
+   "text": "И родители должны помогать ребёнку справляться с эмоциями, да, потому что ребёнок в силу возраста не умеет осознавать эмоции,",
+   "translation": "And parents should help the child cope with emotions, yes, because due to their age the child is not able to recognize emotions,"
+  }
+ },
+ {
+  "phrase": "не умеет осознавать эмоции",
+  "meaning": "does not know how to recognize emotions",
+  "example": {
+   "text": "И родители должны помогать ребёнку справляться с эмоциями, да, потому что ребёнок в силу возраста не умеет осознавать эмоции,",
+   "translation": "And parents should help the child cope with emotions, yes, because by virtue of age the child is not able to understand emotions,"
+  }
+ },
+ {
+  "phrase": "переживать",
+  "meaning": "experience",
+  "example": {
+   "text": "не умеет переживать эти эмоции более спокойно.",
+   "translation": "is not able to experience these emotions more calmly."
+  }
+ },
+ {
+  "phrase": "взять ребёнка и унести под дикие вопли.",
+  "meaning": "take the child and carry them away amid wild screams.",
+  "example": {
+   "text": "Но если у тебя нет внутреннего ресурса, всё, что ты можешь сделать в этот момент, это взять ребёнка и унести под дикие вопли.",
+   "translation": "But if you don’t have any inner resources, all you can do at that moment is pick up the child and carry them away under the wild screaming."
+  }
+ },
+ {
+  "phrase": "моральном состоянии.",
+  "meaning": "in the right moral state.",
+  "example": {
+   "text": "Ну, это сложно, потому что ты можешь просто, ну, не быть в нужном моральном состоянии.",
+   "translation": "Well, that’s hard, because you might just, you know, not be in the right moral state."
+  }
+ },
+ {
+  "phrase": "особенности разруливать",
+  "meaning": "to deal with these peculiarities",
+  "example": {
+   "text": "Я замечала, что, когда ты в нужном моральном состоянии, в целом эти особенности разруливать не так сложно – ты просто понимаешь,",
+   "translation": "I’ve noticed that when you’re in the right frame of mind, in general these quirks aren’t that hard to deal with — you just understand,"
+  }
+ },
+ {
+  "phrase": "особенности",
+  "meaning": "peculiarities",
+  "example": {
+   "text": "Я замечала, что, когда ты в нужном моральном состоянии, в целом эти особенности разруливать не так сложно – ты просто понимаешь,",
+   "translation": "I’ve noticed that when you’re in the right mindset, in general it’s not that hard to handle these quirks—you just understand,"
+  }
+ },
+ {
+  "phrase": "задолбан",
+  "meaning": "exhausted and fed up",
+  "example": {
+   "text": "Но если ты устал, задолбан, торопишься – конечно, ты не сможешь контейнировать, ты заберёшь этого орущего ребёнка и просто с ним пойдёшь дальше.",
+   "translation": "But if you’re tired, fed up, in a hurry, of course you won’t be able to contain it; you’ll pick up that screaming child and just keep going with them."
+  }
+ },
+ {
+  "phrase": "орущего ребёнка",
+  "meaning": "a screaming child",
+  "example": {
+   "text": "Но если ты устал, задолбан, торопишься – конечно, ты не сможешь контейнировать, ты заберёшь этого орущего ребёнка и просто с ним пойдёшь дальше.",
+   "translation": "But if you’re tired, beat down, in a hurry, of course you won’t be able to contain it; you’ll pick up that screaming child and just keep going with them."
+  }
+ },
+ {
+  "phrase": "основная сложность",
+  "meaning": "the main difficulty",
+  "example": {
+   "text": "И, наверное, вот, основная сложность, это то, что, ну, кризис трёх лет всё ещё есть у Сабрины,",
+   "translation": "And, probably, well, the main difficulty is that, well, Sabrina is still going through the terrible twos, yeah, the three-year-old crisis."
+  }
+ },
+ {
+  "phrase": "Я буду делать это сама",
+  "meaning": "I will do it myself",
+  "example": {
+   "text": "и во многих моментах ей важно действовать самой: «Я сама. Я буду делать это сама», – и это нужно поощрять,",
+   "translation": "and in many situations it is important for her to act on her own: “I can do it myself. I will do it myself,” and this should be encouraged,"
+  }
+ },
+ {
+  "phrase": "нужно поощрять",
+  "meaning": "should be encouraged",
+  "example": {
+   "text": "и во многих моментах ей важно действовать самой: «Я сама. Я буду делать это сама», – и это нужно поощрять,",
+   "translation": "and in many moments it is important for her to act on her own: “I’ll do it myself. I’m going to do it myself,” and this should be encouraged,"
+  }
+ },
+ {
+  "phrase": "застёгивать молнию на куртке",
+  "meaning": "to zip up a jacket",
+  "example": {
+   "text": "Ну, и ещё очень прикольно, когда ты научил Сабрину, например, застёгивать молнию на куртке, и Сабрина берёт это,",
+   "translation": "Well, and it’s also really cool when you taught Sabrina, for example, how to zip up a jacket, and Sabrina takes that,"
+  }
+ },
+ {
+  "phrase": "часто друг друга благодарим",
+  "meaning": "often thank each other",
+  "example": {
+   "text": "Вот, мне кажется, потому что в целом мы в коммуникации тоже часто друг друга благодарим, не знаю, там,",
+   "translation": "Well, I think it’s because, overall, in our communication we also often thank each other, I don’t know, like, there,"
+  }
+ },
+ {
+  "phrase": "родительства",
+  "meaning": "parenthood",
+  "example": {
+   "text": "Это очень классно, это реально такие дивиденды от родительства.",
+   "translation": "This is really cool, these are really the dividends of parenthood."
+  }
+ },
+ {
+  "phrase": "появится ребёнок",
+  "meaning": "I’ll have a child",
+  "example": {
+   "text": "Есть ещё один дивиденд от родительства: я всегда говорила, что вот у меня появится ребёнок – у меня будет повод ходить на детские спектакли,",
+   "translation": "There’s another dividend of parenthood: I always said that once I had a child, I’d have an excuse to go to children’s shows,"
+  }
+ },
+ {
+  "phrase": "у меня появится ребёнок",
+  "meaning": "I’ll have a child",
+  "example": {
+   "text": "Есть ещё один дивиденд от родительства: я всегда говорила, что вот у меня появится ребёнок – у меня будет повод ходить на детские спектакли,",
+   "translation": "There’s another dividend of parenthood: I always said that once I had a child, I’d have an excuse to go to children’s plays,"
+  }
+ },
+ {
+  "phrase": "у меня будет повод ходить",
+  "meaning": "I’ll have an excuse to go to.",
+  "example": {
+   "text": "Есть ещё один дивиденд от родительства: я всегда говорила, что вот у меня появится ребёнок – у меня будет повод ходить на детские спектакли,",
+   "translation": "There’s another dividend of parenthood: I always said that once I had a child, I’d have an excuse to go to children’s shows,"
+  }
+ },
+ {
+  "phrase": "на всякий такой движ",
+  "meaning": "for any such event",
+  "example": {
+   "text": "Вот, и с Сабриной сейчас можно ходить на всякий такой движ, и это так классно!",
+   "translation": "Well, and now you can go to all sorts of events with Sabrina, and that’s so awesome!"
+  }
+ },
+ {
+  "phrase": "всякий",
+  "meaning": "any kind of",
+  "example": {
+   "text": "Вот, и с Сабриной сейчас можно ходить на всякий такой движ, и это так классно!",
+   "translation": "So, now you can go to all kinds of events with Sabrina, and that’s so cool!"
+  }
+ },
+ {
+  "phrase": "всё проживаешь",
+  "meaning": "you experience everything",
+  "example": {
+   "text": "И это классно, во-первых, потому что ты это всё проживаешь через призму восприятия своего ребёнка, а для ребёнка это всё: «Вау, смотри!»",
+   "translation": "And that’s great, first of all, because you experience all of it through your child’s perspective, and for a child it’s all: “Wow, look!”"
+  }
+ },
+ {
+  "phrase": "через призму восприятия своего ребёнка",
+  "meaning": "through the lens of your child’s perception",
+  "example": {
+   "text": "И это классно, во-первых, потому что ты это всё проживаешь через призму восприятия своего ребёнка, а для ребёнка это всё: «Вау, смотри!»",
+   "translation": "And that’s cool, first of all, because you experience all of this through the lens of your child’s perception, and for the child it’s all: “Wow, look!”"
+  }
+ },
+ {
+  "phrase": "заражаешься этой атмосферой",
+  "meaning": "you get caught up in that atmosphere",
+  "example": {
+   "text": "но твой ребёнок и все дети вокруг такие: «Вау, вау, вау!» – и ты просто заражаешься этой атмосферой,",
+   "translation": "but your child and all the kids around are like, “Wow, wow, wow!” — and you just get caught up in that atmosphere,"
+  }
+ },
+ {
+  "phrase": "по сути",
+  "meaning": "in essence",
+  "example": {
+   "text": "и, по сути, ты, как бы, открываешь мир ещё раз, только уже через восприятие ребёнка, и это очень круто.",
+   "translation": "And, in essence, you kind of rediscover the world, only now through a child’s perception, and that’s really cool."
+  }
+ },
+ {
+  "phrase": "в целом про детей",
+  "meaning": "in general, about children",
+  "example": {
+   "text": "Макс: Ну, мне кажется, это в целом про детей верно, что ты через них, ну, можешь посмотреть на этот мир так,",
+   "translation": "Max: Well, I think that’s generally true about children, that through them, well, you can look at this world like this,"
+  }
+ },
+ {
+  "phrase": "пару слов от тебя",
+  "meaning": "a few words from you",
+  "example": {
+   "text": "Хорошо, Юль, давай в заключение пару слов от тебя, потом пару слов от меня. Что бы ты сказала в заключении?",
+   "translation": "Okay, Yul, let’s have a couple of words from you at the end, then a couple of words from me. What would you say in conclusion?"
+  }
+ },
+ {
+  "phrase": "у тебя есть что-то ещё дополнить",
+  "meaning": "Do you have anything else to add?",
+  "example": {
+   "text": "Не знаю, может быть, у тебя есть что-то ещё дополнить, что-то сказать, может быть, что-то пожелать, не знаю,",
+   "translation": "I don’t know, maybe you have something else to add, something to say, maybe something to wish, I don’t know,"
+  }
+ },
+ {
+  "phrase": "что-то пожелать",
+  "meaning": "something to wish",
+  "example": {
+   "text": "Не знаю, может быть, у тебя есть что-то ещё дополнить, что-то сказать, может быть, что-то пожелать, не знаю,",
+   "translation": "I don’t know, maybe you have something else to add, something to say, maybe something to wish, I don’t know,"
+  }
+ },
+ {
+  "phrase": "сознательные",
+  "meaning": "conscientious",
+  "example": {
+   "text": "Они уже достаточно сознательные и вменяемые, чтобы не убиться прям совсем на ровном месте; они очень заинтересованные и открытые миру,",
+   "translation": "They are already conscious and sane enough not to kill themselves completely for no reason at all; they are very interested and open to the world,"
+  }
+ },
+ {
+  "phrase": "вменяемые",
+  "meaning": "reasonable",
+  "example": {
+   "text": "Они уже достаточно сознательные и вменяемые, чтобы не убиться прям совсем на ровном месте; они очень заинтересованные и открытые миру,",
+   "translation": "They are already conscious and sane enough not to get themselves killed on completely flat ground; they are very curious and open to the world,"
+  }
+ },
+ {
+  "phrase": "на ровном месте",
+  "meaning": "out of nowhere",
+  "example": {
+   "text": "Они уже достаточно сознательные и вменяемые, чтобы не убиться прям совсем на ровном месте; они очень заинтересованные и открытые миру,",
+   "translation": "They are already conscious and sane enough not to kill themselves in the middle of nowhere; they are very curious and open to the world,"
+  }
+ },
+ {
+  "phrase": "не убиться прям",
+  "meaning": "not get themselves killed",
+  "example": {
+   "text": "Они уже достаточно сознательные и вменяемые, чтобы не убиться прям совсем на ровном месте; они очень заинтересованные и открытые миру,",
+   "translation": "They are already conscious and sane enough not to kill themselves completely out of nowhere; they are very curious and open to the world,"
+  }
+ },
+ {
+  "phrase": "каких-то вот переживаний",
+  "meaning": "those kind of worries",
+  "example": {
+   "text": "потому что это в целом, ну, как бы, норма для ребёнка – всем интересоваться; и у них уже чуть меньше каких-то вот переживаний,",
+   "translation": "because, in general, it’s kind of normal for a child to be interested in everything; and they already have a little fewer of those sorts of worries,"
+  }
+ },
+ {
+  "phrase": "расстройств",
+  "meaning": "upsets",
+  "example": {
+   "text": "истерик, расстройств на пустом месте.",
+   "translation": "hysterics, upset over nothing."
+  }
+ },
+ {
+  "phrase": "на пустом месте",
+  "meaning": "out of nowhere",
+  "example": {
+   "text": "истерик, расстройств на пустом месте.",
+   "translation": "hysterics, upset over nothing."
+  }
+ },
+ {
+  "phrase": "классная заражающая штука",
+  "meaning": "a cool, contagious thing",
+  "example": {
+   "text": "Сейчас я уверена, что от торта, от подарков она будет делать: «Ааа!» – и это, ну, очень классная заражающая штука.",
+   "translation": "Right now I’m sure that with the cake, with the gifts, she’ll go: “Aaaah!” — and that’s, well, a really awesome contagious thing."
+  }
+ },
+ {
+  "phrase": "ловить больше наслаждения",
+  "meaning": "to get more pleasure",
+  "example": {
+   "text": "И мне бы, наверное, хотелось пожелать себе ловить больше наслаждения от вот таких вот моментов,",
+   "translation": "And I guess I’d like to wish myself to get more enjoyment from moments like these,"
+  }
+ },
+ {
+  "phrase": "пожелать себе",
+  "meaning": "wish for myself",
+  "example": {
+   "text": "И мне бы, наверное, хотелось пожелать себе ловить больше наслаждения от вот таких вот моментов,",
+   "translation": "And I guess I’d like to wish myself to get more enjoyment from moments like these,"
+  }
+ },
+ {
+  "phrase": "мне бы, наверное, хотелось",
+  "meaning": "I would probably like to wish for myself",
+  "example": {
+   "text": "И мне бы, наверное, хотелось пожелать себе ловить больше наслаждения от вот таких вот моментов,",
+   "translation": "And I’d probably like to wish myself to catch more enjoyment from moments like these,"
+  }
+ },
+ {
+  "phrase": "с её эмоциями управляться",
+  "meaning": "to deal with her emotions",
+  "example": {
+   "text": "и помогать Сабрине учиться с её эмоциями управляться, как-то более спокойно на это реагировать.",
+   "translation": "and help Sabrina learn to manage her emotions, to react to it somehow more calmly."
+  }
+ },
+ {
+  "phrase": "мы много перемещаемся",
+  "meaning": "we move around a lot",
+  "example": {
+   "text": "Вот, и в целом я хотела ещё сказать – ну, не секрет, что мы много перемещаемся, много путешествуем,",
+   "translation": "So, and overall I also wanted to say—well, it’s no secret that we move around a lot, travel a lot,"
+  }
+ },
+ {
+  "phrase": "приложением к тебе.",
+  "meaning": "an appendage to you.",
+  "example": {
+   "text": "Юля: Вот. Но это и в два года, на самом деле, было – в два года она тоже уже не была готова быть просто приложением к тебе.",
+   "translation": "Yulia: There. But even at two years old, actually, it was like that — at two years old she also was no longer ready to be just an appendage to you."
+  }
+ },
+ {
+  "phrase": "это будет ад",
+  "meaning": "it will be hell",
+  "example": {
+   "text": "что это будет ад, но это было очень легко, потому что мы с ней рисовали, играли, там, ну, чуть-чуть смотрели мультики",
+   "translation": "that it would be hell, but it was very easy, because she and I drew, played, you know, we watched cartoons a little"
+  }
+ },
+ {
+  "phrase": "тотально погружён",
+  "meaning": "totally immersed",
+  "example": {
+   "text": "Юля: Ну, потому что последние три недели ты тотально погружён именно в эту тему.",
+   "translation": "Yulia: Well, because for the last three weeks you've been completely immersed in this very topic."
+  }
+ },
+ {
+  "phrase": "воображение",
+  "meaning": "imagination"
+ },
+ {
+  "phrase": "воображаемые друзья",
+  "meaning": "imaginary friends"
+ }
+]

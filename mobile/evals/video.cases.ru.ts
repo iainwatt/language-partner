@@ -26,8 +26,8 @@ export const russianVideoCases: VideoCase[] = [
   {
     id: "sabrina",
     about:
-      "A podcast: two parents, Max and Yulia, talk about their daughter Sabrina turning three. " +
-      "The discussion once took its questions to be about the learner's own children.",
+      "The video a discussion once went wrong on: parents talking about their small daughter, " +
+      "where the partner took its questions to be about the learner's own children.",
     video: fixture("sabrina.ru.json"),
     saved: exported("sabrina.words.json", [
       { phrase: "сознательный", meaning: "aware, conscious" },
