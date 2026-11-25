@@ -173,22 +173,24 @@ export const llm = onCall(
       if ((input.action === "generate" || input.action === "questions") && input.video) {
         const { transcript: _transcript, summary: _summary, ...video } = input.video;
         let about: { summary?: string; transcript?: string } = {};
-        // The summary goes with every turn of a discussion. The transcript it
-        // is made from is read only to open one, or to write its questions.
-        const making = input.action === "questions" || !input.messages.some((message) => message.role === "assistant");
-        {
-          try {
-            const kept = (await getFirestore().doc(summaryPath!).get()).get("summary");
-            if (typeof kept === "string" && kept.trim()) about = { summary: kept.slice(0, 1200) };
-            else if (making)
-              for (const path of [`videos/${input.settings.target}/items/${video.youtubeId}`, `users/${request.auth.uid}/videos/${video.youtubeId}`]) {
-                const found = await getFirestore().doc(path).get();
-                const stored = videoSchema.safeParse({ ...found.data(), id: found.id });
-                if (stored.success && stored.data.lines.length) { about = { transcript: transcriptForPartner(stored.data.lines) }; break; }
-              }
-          } catch {
-            logError("Could not read a video for its discussion", { video: video.youtubeId });
+        const transcript = async () => {
+          for (const path of [`videos/${input.settings.target}/items/${video.youtubeId}`, `users/${request.auth!.uid}/videos/${video.youtubeId}`]) {
+            const found = await getFirestore().doc(path).get();
+            const stored = videoSchema.safeParse({ ...found.data(), id: found.id });
+            if (stored.success && stored.data.lines.length) return { transcript: transcriptForPartner(stored.data.lines) };
           }
+          return {};
+        };
+        try {
+          // A discussion is given the transcript on every turn. Writing
+          // questions (older versions of the app) uses the kept summary.
+          if (input.action === "generate") about = await transcript();
+          else {
+            const kept = (await getFirestore().doc(summaryPath!).get()).get("summary");
+            about = typeof kept === "string" && kept.trim() ? { summary: kept.slice(0, 1200) } : await transcript();
+          }
+        } catch {
+          logError("Could not read a video for its discussion", { video: video.youtubeId });
         }
         if (input.action === "generate") input.video = { ...input.video, ...video, transcript: undefined, summary: undefined, ...about };
         else input.video = { ...video, ...about };

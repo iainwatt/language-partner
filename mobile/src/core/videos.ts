@@ -295,11 +295,9 @@ export function wordsNeedingQuestions(conversation: Conversation, entries: Entry
     // Words not found in the transcript go last.
     .sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
 }
-// Questions written before they were comprehension questions carry no sentence
-// of the video. They are set aside, and written again in the new way.
-export const withCurrentQuestions = (conversation: Conversation): Conversation =>
-  conversation.questions?.some((item) => !item.sentence) ? { ...conversation, questions: conversation.questions.filter((item) => item.sentence) } : conversation;
-// A video's discussion has at least this many questions, however few words were saved.
+const stems = (text: string) =>
+  (text.toLowerCase().replace(/ё/g, "е").match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => word.length >= 3).map((word) => word.slice(0, 5));
+// A video's discussion has at least this many points to ask about, however few words were saved.
 export const questionsWanted = 10;
 // Lines of the video to ask about when the saved words do not give enough
 // questions: spread evenly through it, leaving out very short lines and those
@@ -313,6 +311,48 @@ export function linesNeedingQuestions(conversation: Conversation, entries: Entry
   const lines = video.lines.filter((line) => !taken.has(line.start) && (line.text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0) >= 4);
   const picked = new Set(Array.from({ length: Math.min(need, lines.length) }, (_, index) => Math.floor(((index + 0.5) * lines.length) / Math.min(need, lines.length))));
   return lines.filter((_, index) => picked.has(index)).map((line) => ({ phrase: "", meaning: "", sentence: line.text.replace(/\s+/g, " ").trim().slice(0, 600), at: line.start }));
+}
+// The parts of a video to ask about in its discussion, in the order of the
+// video: the sentence each saved word came from, and other lines when few
+// words were saved. The partner writes the question itself, with the whole
+// transcript before it; this only decides what comes next.
+export type VideoPoint = { phrase: string; meaning: string; sentence: string; at?: number };
+export function videoPoints(conversation: Conversation, entries: Entry[], video?: Video): VideoPoint[] {
+  const fresh = { ...conversation, questions: [] };
+  return [...wordsNeedingQuestions(fresh, entries, video), ...linesNeedingQuestions(fresh, entries, video)]
+    .sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
+}
+const samePoint = (a: { phrase: string; at?: number }, b: { phrase: string; at?: number }) => a.phrase === b.phrase && (a.phrase ? true : a.at === b.at);
+// How often a point has been put, from the record kept with the discussion.
+const timesPut = (conversation: Conversation, point: VideoPoint) => conversation.questions?.find((item) => samePoint(item, point))?.times ?? 0;
+// The next point: the one put least often, and among those the earliest in
+// the video. So the video is gone through in order, and then again.
+export function nextPoint(conversation: Conversation, points: VideoPoint[]): (VideoPoint & { again: boolean }) | undefined {
+  const next = [...points].sort((a, b) => timesPut(conversation, a) - timesPut(conversation, b) || (a.at ?? Infinity) - (b.at ?? Infinity))[0];
+  return next && { ...next, again: timesPut(conversation, next) > 0 };
+}
+// Whether the partner's reply asked about the point: it asks something, and
+// shares a word of some length with that part of the video, allowing for
+// changed endings. A question can be about a part without sharing a word with
+// it, so a point offered twice running counts as put the second time
+// (`offeredBefore`); otherwise the discussion would never move past it.
+export function asksAbout(reply: string, point: VideoPoint, offeredBefore = false): boolean {
+  if (!/[?？]/.test(reply)) return false;
+  if (offeredBefore) return true;
+  const long = (text: string) => (text.toLowerCase().replace(/ё/g, "е").match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => word.length >= 5).map((word) => word.slice(0, 5));
+  const said = new Set(long(reply));
+  return long(point.sentence).some((stem) => said.has(stem));
+}
+// The discussion with one more putting of the point recorded.
+export function withPointPut(conversation: Conversation, point: VideoPoint): Conversation {
+  const kept = conversation.questions ?? [];
+  const record = { phrase: point.phrase, meaning: point.meaning, question: "", sentence: point.sentence, ...(point.at === undefined ? {} : { at: point.at }) };
+  return {
+    ...conversation,
+    questions: kept.some((item) => samePoint(item, point))
+      ? kept.map((item) => (samePoint(item, point) ? { ...item, times: (item.times ?? 0) + 1 } : item))
+      : [...kept, { ...record, times: 1 }].slice(-400),
+  };
 }
 // The words saved from a video in the order they come in it, whatever order
 // they were saved in. Words not found in the transcript keep their order, last.
@@ -333,8 +373,6 @@ export function inVideoOrder<T extends { phrase: string; example?: { text: strin
 export function nextQuestion(conversation: Conversation): PreparedQuestion | undefined {
   return [...(conversation.questions ?? [])].sort((a, b) => (a.times ?? 0) - (b.times ?? 0) || (a.at ?? Infinity) - (b.at ?? Infinity))[0];
 }
-const stems = (text: string) =>
-  (text.toLowerCase().replace(/ё/g, "е").match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => word.length >= 3).map((word) => word.slice(0, 5));
 // Whether the partner's reply put the prepared question, in its own words or
 // ours: enough of the question's words are in the reply, allowing for changed
 // endings. A question being asked again is expected to be reworded, so less is asked of it.

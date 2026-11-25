@@ -30,7 +30,6 @@ import { stepsV0 } from "./steps.v0";
 import { stepsV1 } from "./steps.v1";
 import { stepsV2 } from "./steps.v2";
 import { stepsV3 } from "./steps.v3";
-import { stepsV4 } from "./steps.v4";
 import { summaryV0 } from "./summary.v0";
 import { summaryV1 } from "./summary.v1";
 import { summaryV2 } from "./summary.v2";
@@ -100,8 +99,8 @@ export const meaningsPromptVersion: keyof typeof meaningsPrompts = "v1";
 export const meaningsPrompt = meaningsPrompts[meaningsPromptVersion];
 
 // The small jobs done beside a conversation, each as a request of its own.
-export const stepPrompts = { v0: stepsV0, v1: stepsV1, v2: stepsV2, v3: stepsV3, v4: stepsV4 };
-export const stepPromptVersion: keyof typeof stepPrompts = "v4";
+export const stepPrompts = { v0: stepsV0, v1: stepsV1, v2: stepsV2, v3: stepsV3 };
+export const stepPromptVersion: keyof typeof stepPrompts = "v3";
 export const stepPrompt = stepPrompts[stepPromptVersion];
 
 // The end of each sentence in the learner's own language, for the practice prompter.

@@ -122,11 +122,9 @@ test("videoSummary calls are metered via observeUsage in both questions and gene
     }) as typeof fetch,
     (obs) => observedGenerate.push(obs),
   );
-  assert.equal(observedGenerate.length, 2);
-  assert.equal(observedGenerate[0].step, "videoSummary");
-  assert.equal(observedGenerate[0].tokens?.input, 50);
-  assert.equal(observedGenerate[1].step, undefined);
-  assert.equal(observedGenerate[1].tokens?.input, 100);
+  // A chat about a video is given the transcript itself, so no summary is made for it.
+  assert.equal(observedGenerate.length, 1);
+  assert.equal(observedGenerate[0].step, undefined);
 });
 
 test("nested videoSummary calls enforce an overall deadline so caller timeouts cannot be exceeded", async () => {
