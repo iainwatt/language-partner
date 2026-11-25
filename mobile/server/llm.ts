@@ -40,7 +40,6 @@ import {
   meaningsSchemaFormat,
   naturalTranslateSchemaFormat,
   questionsSchemaFormat,
-  questionHintsSchemaFormat,
   videoQuestionsSchemaFormat,
   restsSchemaFormat,
   reviewSchemaFormat,
@@ -125,7 +124,7 @@ export const llmRequestSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     // For a video's discussion, done once: comprehension questions on the whole
-    // video, then which of the learner's saved words suit an answer to each.
+    // video, each with the words the learner saved from the part it is about.
     action: z.literal("videoQuestions"),
     conversationSessionId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/).optional(),
     trackPractice: z.boolean().optional(),
@@ -431,26 +430,29 @@ function parseQuestions(answer: string, items: { phrase: string }[]): string[] |
   return undefined;
 }
 
-// The saved words chosen for each question, as the learner's own phrases. A
-// word offered for more than two questions is kept for the first two only,
-// and no question has more than six.
-export function questionHints(answer: string, count: number, words: { phrase: string }[]): string[][] {
-  const hints: string[][] = Array.from({ length: count }, () => []);
-  const used = new Map<string, number>();
-  try {
-    const parsed = JSON.parse(answer.trim()) as { items?: { question?: unknown; phrases?: unknown }[] };
-    for (const item of Array.isArray(parsed.items) ? parsed.items : []) {
-      const at = typeof item?.question === "number" ? item.question - 1 : -1;
-      if (!hints[at] || !Array.isArray(item.phrases)) continue;
-      for (const phrase of item.phrases) {
-        const word = typeof phrase === "string" ? words.find((entry) => flatMatch(entry.phrase) === flatMatch(phrase)) : undefined;
-        if (!word || hints[at].includes(word.phrase) || hints[at].length >= 6 || (used.get(word.phrase) ?? 0) >= 2) continue;
-        hints[at].push(word.phrase);
-        used.set(word.phrase, (used.get(word.phrase) ?? 0) + 1);
-      }
-    }
-  } catch {}
-  return hints;
+// The words saved from the part of the video each question is about: a saved
+// word came from one line, so it belongs to the question whose answer is
+// there. A word just outside every question's part goes to the nearest one,
+// if that is within a quarter of a minute.
+export function wordsByQuestion(questions: { from: number; to: number }[], words: { phrase: string; at?: number }[]): string[][] {
+  const found: string[][] = questions.map(() => []);
+  for (const word of words) {
+    if (word.at === undefined) continue;
+    const at = Math.round(word.at);
+    const gap = (item: { from: number; to: number }) => (at < item.from ? item.from - at : at > item.to ? at - item.to : 0);
+    const nearest = questions.reduce((best, item, index) => (gap(item) < gap(questions[best]) ? index : best), 0);
+    if (questions.length && gap(questions[nearest]) <= 15 && !found[nearest].includes(word.phrase)) found[nearest].push(word.phrase);
+  }
+  return found;
+}
+// The hints shown under a question: at most five. Where one saved phrase sits
+// inside another, the shorter is shown; a whole clause is nearly the answer.
+export function shownHints(phrases: string[], most = 5): string[] {
+  const plain = (text: string) => ` ${text.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  return phrases
+    .filter((phrase) => !phrases.some((other) => other !== phrase && plain(other) !== plain(phrase) && plain(phrase).includes(plain(other))))
+    .filter((phrase, index, kept) => kept.findIndex((other) => plain(other) === plain(phrase)) === index)
+    .slice(0, most);
 }
 
 function parseMeanings(answer: string, phrases: string[]): string[] | undefined {
@@ -573,46 +575,34 @@ export async function executeLlm(
     if (!input.video.transcript) throw new Error("This video has no transcript to write questions from.");
     const deadlineMs = Date.now() + WRITER_DEADLINE_MS;
     const target = languageName(input.settings.target);
-    // One question for about every hundred seconds of speech, within reason.
-    const count = Math.min(20, Math.max(6, Math.round(input.video.transcript.length / 1400)));
+    // About one question a minute, going by the time on the last line.
+    const lastTime = Number([...input.video.transcript.matchAll(/^\[(\d+)\]/gm)].at(-1)?.[1] ?? 0);
+    const count = Math.min(30, Math.max(6, Math.round((lastTime || input.video.transcript.length / 14) / 60)));
+    const saved = [...new Set(input.words.flatMap((word) => (word.at === undefined ? [] : [Math.round(word.at)])))].sort((a, b) => a - b);
     const written = await generate(
       input.settings,
-      [{ role: "user", text: JSON.stringify({ title: input.video.title, transcript: input.video.transcript }) }],
-      stepPrompt.videoQuestions(target, count),
+      [{ role: "user", text: JSON.stringify({ title: input.video.title, transcript: input.video.transcript, saved }) }],
+      stepPrompt.videoQuestions(languageName(input.settings.native), target, count),
       keys, transport, observeUsage,
       modelOptions("videoQuestions", input.settings.model, undefined, { format: videoQuestionsSchemaFormat, deadlineMs }),
     );
-    let questions: { question: string; from: number; to: number }[] = [];
+    let questions: { question: string; translation: string; from: number; to: number }[] = [];
     try {
-      const parsed = JSON.parse(written.trim()) as { questions?: { question?: unknown; from?: unknown; to?: unknown }[] };
+      const parsed = JSON.parse(written.trim()) as { questions?: { question?: unknown; translation?: unknown; from?: unknown; to?: unknown }[] };
       if (Array.isArray(parsed.questions))
         questions = parsed.questions
           .filter((item) => typeof item?.question === "string" && !!item.question.trim())
-          .map((item) => ({ question: (item.question as string).trim().slice(0, 600), from: Number(item.from) || 0, to: Math.max(Number(item.to) || 0, Number(item.from) || 0) }))
-          .slice(0, 20);
+          .map((item) => ({
+            question: (item.question as string).trim().slice(0, 600),
+            translation: typeof item.translation === "string" ? item.translation.trim().slice(0, 600) : "",
+            from: Number(item.from) || 0,
+            to: Math.max(Number(item.to) || 0, Number(item.from) || 0),
+          }))
+          .slice(0, 30);
     } catch {}
     if (!questions.length) throw new Error("The questions could not be prepared. Please try again.");
-    // Hints, found two ways. By place: a saved word came from one sentence of
-    // the video, so it belongs to the question about that part. That needs no
-    // second request.
-    const nearby = questions.map((item) => input.words.filter((word) => word.at !== undefined && Math.round(word.at) >= item.from && Math.round(word.at) <= item.to).map((word) => word.phrase));
-    // By choice: the saved words gone through for each question in a second request.
-    let hints: string[][] = questions.map(() => []);
-    if (input.words.length) {
-      try {
-        const chosen = await generate(
-          input.settings,
-          [{ role: "user", text: JSON.stringify({ questions: questions.map((item, index) => ({ number: index + 1, question: item.question })), words: input.words.map((word) => ({ phrase: word.phrase, sentence: word.sentence })) }) }],
-          stepPrompt.questionHints(target),
-          keys, transport, observeUsage,
-          modelOptions("videoQuestions", input.settings.model, undefined, { format: questionHintsSchemaFormat, deadlineMs, usageStep: "questionHints" }),
-        );
-        hints = questionHints(chosen, questions.length, input.words);
-      } catch {
-        // Questions without chosen hints are still worth having.
-      }
-    }
-    return { videoQuestions: questions.map((item, index) => ({ ...item, hints: hints[index], nearby: nearby[index] })) };
+    const nearby = wordsByQuestion(questions, input.words);
+    return { videoQuestions: questions.map((item, index) => ({ ...item, nearby: nearby[index], hints: shownHints(nearby[index]) })) };
   }
   if (input.action === "hints") {
     const answer = await generate(

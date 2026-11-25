@@ -7,10 +7,9 @@
 // The ways differ in what the partner is told beside the transcript:
 //   transcript  nothing more
 //   prepared    the next of a set of questions written ahead from the whole
-//               transcript. Its hints are found two ways, shown side by side:
-//               "by place", the words saved from the part of the video the
-//               question is about, and "chosen", picked by a second request
-//               that goes through all the saved words for each question
+//               transcript. Its hints are the words saved from the part of
+//               the video the question is about. The questions, with their
+//               translations and hints, are also written to a plain text file
 //   words       the learner's saved words, in the order they come in the video
 //   point       the part of the video to ask about next, one saved word at a time
 // Each turn goes through the server's own code, with the chat prompt in use.
@@ -74,7 +73,7 @@ async function discuss(testCase: VideoCase, way: Way, keys: ReturnType<typeof ap
   const transcript = transcriptForPartner(video.lines);
   const about = { youtubeId: video.youtubeId, title: video.title.slice(0, 200), words: way === "words" ? ordered.slice(0, 150) : [], transcript };
   // Written ahead, in two requests: the questions, then the saved words for each.
-  let prepared: { question: string; from: number; to: number; hints: string[]; nearby: string[] }[] = [];
+  let prepared: { question: string; translation: string; from: number; to: number; hints: string[]; nearby: string[] }[] = [];
   if (way === "prepared") {
     const request = llmRequestSchema.parse({
       action: "videoQuestions", settings: { ...settings, ...managedModel("videoQuestions") },
@@ -121,8 +120,7 @@ async function discuss(testCase: VideoCase, way: Way, keys: ReturnType<typeof ap
       // A question written ahead brings the hints chosen for it.
       const put = !!question && (turn === 0 || offeredBefore || asksQuestion(reply, question.question, nextPrepared >= prepared.length));
       if (put) {
-        // Shown in the discussion: the words saved from that part of the video.
-        hints = question!.nearby.map((phrase) => `${phrase} — ${meaningOf(phrase)}`).join("\n");
+        hints = question!.hints.map((phrase) => `${phrase} — ${meaningOf(phrase)}`).join("\n");
         nextPrepared++;
       }
       if ((way === "transcript" || way === "words") && ordered.length && /[?？]/.test(reply)) {
@@ -154,6 +152,7 @@ async function main() {
   const keys = apiKeys();
   console.log(`${cases.length} video(s) × ${ways.join(", ")} × ${turns} turns, chat prompt ${chatPromptVersion}`);
   const sections: string[] = [];
+  const questionFiles: { id: string; text: string }[] = [];
   for (const testCase of cases) {
     sections.push(`# ${testCase.id}\n\n${testCase.about}`);
     for (const way of ways) {
@@ -161,11 +160,26 @@ async function main() {
       if (way === ways[0])
         sections.push(`${ordered.length} saved words, in the order they come in the video:\n\n${ordered.map((word, index) => `${index + 1}. ${word.phrase} — ${word.meaning}`).join("\n")}`);
       if (way === "prepared") {
-        const count = (pick: (item: (typeof prepared)[number]) => string[]) =>
-          `${new Set(prepared.flatMap(pick)).size} of ${ordered.length} saved words used; ${prepared.filter((item) => !pick(item).length).length} of ${prepared.length} questions with none`;
-        const list = (words: string[]) => (words.length ? words.join("; ") : "(none)");
-        const text = `### The questions written ahead, with their hints found two ways\n\n${prepared.map((item, index) =>
-          `${index + 1}. ${item.question} (${clock(item.from)}–${clock(item.to)})\n   - by place: ${list(item.nearby)}\n   - chosen: ${list(item.hints)}`).join("\n")}\n\nBy place: ${count((item) => item.nearby)}.\nChosen: ${count((item) => item.hints)}.`;
+        const meaning = (phrase: string) => ordered.find((word) => word.phrase === phrase)?.meaning ?? "";
+        const placed = new Set(prepared.flatMap((item) => item.nearby)).size;
+        const shown = new Set(prepared.flatMap((item) => item.hints)).size;
+        const totals = `${prepared.length} questions. ${placed} of ${ordered.length} saved words fall under a question; ${shown} are shown as hints (at most five to a question, the shorter of two overlapping phrases). ${prepared.filter((item) => !item.hints.length).length} questions have no hint.`;
+        // Plain text, to be read or pasted as it is.
+        const plain = [
+          `${testCase.video.title}`,
+          totals,
+          "",
+          ...prepared.flatMap((item, index) => [
+            `${index + 1}. [${clock(item.from)}–${clock(item.to)}] ${item.question}`,
+            `   ${item.translation || "(no translation)"}`,
+            ...(item.hints.length ? ["   Hints:", ...item.hints.map((phrase) => `     - ${phrase} — ${meaning(phrase)}`)] : ["   Hints: none"]),
+            ...(item.nearby.length > item.hints.length ? [`   Also saved here, not shown: ${item.nearby.filter((phrase) => !item.hints.includes(phrase)).join("; ")}`] : []),
+            "",
+          ]),
+        ].join("\n");
+        questionFiles.push({ id: testCase.id, text: plain });
+        const text = `### The questions written ahead\n\n\`\`\`\n${plain}\n\`\`\``;
+        console.log(`\n${plain}`);
         sections.push(text);
         console.log(`\n${text}`);
       }
@@ -190,11 +204,16 @@ async function main() {
       console.log(done.map((turn, index) => `${index + 1}. ${turn.failure ? `Call failed: ${turn.failure}` : turn.reply}${turn.hints ? `\n     hint: ${turn.hints.replace(/\n/g, "; ")}` : ""}${turn.flags.length ? `\n     look at: ${turn.flags.join("; ")}` : ""}`).join("\n"));
     }
   }
-  const document = `# Video discussion eval\n\nChat prompt ${chatPromptVersion}. Ways of telling the partner about the video are run side by side: "transcript" (the transcript only), "prepared" (plus the next of a set of questions written ahead, each with saved words chosen for it as hints), "words" (plus the saved words in video order) and "point" (plus the part to ask about next, one saved word at a time). The learner is played by the model, with one scripted wrong answer (turn 4) and one change of subject (turn 7). "Look at" marks replies worth reading closely; it is not a score.\n\n${sections.join("\n\n")}\n`;
+  const document = `# Video discussion eval\n\nChat prompt ${chatPromptVersion}. Ways of telling the partner about the video are run side by side: "transcript" (the transcript only), "prepared" (plus the next of a set of questions written ahead, each with the words saved from its part of the video as hints), "words" (plus the saved words in video order) and "point" (plus the part to ask about next, one saved word at a time). The learner is played by the model, with one scripted wrong answer (turn 4) and one change of subject (turn 7). "Look at" marks replies worth reading closely; it is not a score.\n\n${sections.join("\n\n")}\n`;
   mkdirSync(join("evals", "results"), { recursive: true });
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
   const file = join("evals", "results", `${stamp}-video-${cases.map((item) => item.id).join("-")}.md`);
   writeFileSync(file, document);
   console.log(`\nThe whole discussion: ${file}`);
+  for (const item of questionFiles) {
+    const questionsFile = join("evals", "results", `${stamp}-video-${item.id}-questions.txt`);
+    writeFileSync(questionsFile, `${item.text}\n`);
+    console.log(`The questions, translations and hints: ${questionsFile}`);
+  }
 }
 void main();

@@ -208,36 +208,13 @@ export const videoQuestionsSchemaFormat: JsonSchemaFormat = {
         type: "array",
         items: {
           type: "object",
-          properties: { question: { type: "string" }, from: { type: "integer" }, to: { type: "integer" } },
-          required: ["question", "from", "to"],
+          properties: { question: { type: "string" }, translation: { type: "string" }, from: { type: "integer" }, to: { type: "integer" } },
+          required: ["question", "translation", "from", "to"],
           additionalProperties: false,
         },
       },
     },
     required: ["questions"],
-    additionalProperties: false,
-  },
-};
-
-export const questionHintsSchemaFormat: JsonSchemaFormat = {
-  name: "question_hints",
-  schema: {
-    type: "object",
-    properties: {
-      items: {
-        type: "array",
-        items: {
-          type: "object",
-          properties: {
-            question: { type: "integer" },
-            phrases: { type: "array", items: { type: "string" } },
-          },
-          required: ["question", "phrases"],
-          additionalProperties: false,
-        },
-      },
-    },
-    required: ["items"],
     additionalProperties: false,
   },
 };
