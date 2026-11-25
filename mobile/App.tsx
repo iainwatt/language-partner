@@ -1418,7 +1418,7 @@ function LanguagePartner() {
                       once it has been answered they have done their job. */}
                   {!!message.hints && message.id === lastPartnerMessageId && conversation.messages.at(-1)?.id === message.id && (
                     // Plainly, straight after the question: the word in bold, then what it means.
-                    // A suggested word, not yet one of the learner's, is lighter and is saved with a tap.
+                    // A suggested word, not yet one of the learner's, is in the accent colour and regular weight, and is saved with a tap.
                     <View style={styles.hints}>
                       {message.hints.split("\n").map((line) => {
                         const hint = readHint(line);
@@ -2831,8 +2831,10 @@ const styles = StyleSheet.create({
   translationText: { alignSelf: "stretch", color: c.muted, fontFamily: fonts.serif, fontSize: 17, lineHeight: 25 },
   hintText: { color: c.muted, fontFamily: fonts.serif, fontSize: 18, lineHeight: 27 },
   hintWord: { color: c.ink, fontWeight: "700" },
-  hintSuggested: { color: c.ink, fontStyle: "italic" },
-  hintSave: { color: c.muted, fontFamily: fonts.sans, fontSize: 13 },
+  // A suggested word is set apart by colour and weight. Not by italics: in
+  // Russian those are cursive letterforms, which a learner reads less easily.
+  hintSuggested: { color: c.accentText, fontWeight: "400" },
+  hintSave: { color: c.accentText, fontFamily: fonts.sans, fontSize: 13 },
   correctionsText: { color: c.ink, fontFamily: fonts.sans, fontSize: 15, lineHeight: 22 },
   notice: {
     paddingHorizontal: 20,
