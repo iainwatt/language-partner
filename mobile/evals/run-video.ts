@@ -1,13 +1,18 @@
 // Hold a video's discussion as the app does and report every question the
 // partner asks and every hint shown under it, so they can be read and judged.
-//   npm run eval:video                              the Sabrina video, 10 turns, all three ways
+//   npm run eval:video                              the Sabrina video, 10 turns, two ways
 //   npm run eval:video -- --turns 6                 fewer turns
-//   npm run eval:video -- --ways words,point        only some of the ways
+//   npm run eval:video -- --ways words,point        other ways, or only some
 //   npm run eval:video -- --case sabrina            only cases whose id contains "sabrina"
-// The three ways differ in what the partner is told beside the transcript:
+// The ways differ in what the partner is told beside the transcript:
 //   transcript  nothing more
+//   prepared    the next of a set of questions written ahead from the whole
+//               transcript. Its hints are found two ways, shown side by side:
+//               "by place", the words saved from the part of the video the
+//               question is about, and "chosen", picked by a second request
+//               that goes through all the saved words for each question
 //   words       the learner's saved words, in the order they come in the video
-//   point       the part of the video to ask about next, chosen by the app (what the app does)
+//   point       the part of the video to ask about next, one saved word at a time
 // Each turn goes through the server's own code, with the chat prompt in use.
 // Hints are found as the app finds them: for "point", the saved word of the
 // part asked about; for the others, the separate hints request on the question.
@@ -18,19 +23,19 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { saveEntry, type Entry } from "../src/core/domain";
 import { managedModel, managedPartner } from "../src/core/managedAi";
-import { asksAbout, clock, inVideoOrder, makeVideoConversation, nextPoint, transcriptForPartner, videoContextId, videoPoints, videoSchema, withPointPut, type VideoPoint } from "../src/core/videos";
+import { asksAbout, asksQuestion, clock, inVideoOrder, makeVideoConversation, nextPoint, transcriptForPartner, transcriptWithTimes, videoContextId, videoPoints, videoSchema, withPointPut, type VideoPoint } from "../src/core/videos";
 import { executeLlm, llmRequestSchema } from "../server/llm";
 import { chatPromptVersion } from "../server/prompts";
 import { generate } from "../server/providers";
 import { apiKeys, option, table } from "./shared";
 import { russianVideoCases, type VideoCase } from "./video.cases.ru";
 
-const allWays = ["transcript", "words", "point"] as const;
+const allWays = ["transcript", "prepared", "words", "point"] as const;
 type Way = (typeof allWays)[number];
 const args = process.argv.slice(2);
 const turns = Math.min(18, Math.max(2, Number(option(args, "turns") ?? 10)));
 const only = option(args, "case");
-const ways = (option(args, "ways")?.split(",") ?? [...allWays]) as Way[];
+const ways = (option(args, "ways")?.split(",") ?? ["transcript", "prepared"]) as Way[];
 if (ways.some((way) => !allWays.includes(way))) {
   console.error(`Ways: ${allWays.join(", ")}`);
   process.exit(1);
@@ -68,13 +73,26 @@ async function discuss(testCase: VideoCase, way: Way, keys: ReturnType<typeof ap
   const settings = { ...managedPartner, mode: "api" as const, native: "en-US", target: video.language, autoSpeak: false, speaker: "male" as const, level: { [video.language]: "lower intermediate" as const } };
   const transcript = transcriptForPartner(video.lines);
   const about = { youtubeId: video.youtubeId, title: video.title.slice(0, 200), words: way === "words" ? ordered.slice(0, 150) : [], transcript };
+  // Written ahead, in two requests: the questions, then the saved words for each.
+  let prepared: { question: string; from: number; to: number; hints: string[]; nearby: string[] }[] = [];
+  if (way === "prepared") {
+    const request = llmRequestSchema.parse({
+      action: "videoQuestions", settings: { ...settings, ...managedModel("videoQuestions") },
+      video: { youtubeId: video.youtubeId, title: video.title.slice(0, 200), transcript: transcriptWithTimes(video.lines) },
+      words: points.filter((item) => item.phrase).slice(0, 150).map((item) => ({ phrase: item.phrase.slice(0, 300), meaning: item.meaning, sentence: item.sentence, ...(item.at === undefined ? {} : { at: item.at }) })),
+    });
+    prepared = ((await executeLlm(request as any, keys)) as { videoQuestions: typeof prepared }).videoQuestions;
+  }
+  const meaningOf = (phrase: string) => ordered.find((word) => word.phrase === phrase)?.meaning ?? "";
+  let nextPrepared = 0;
   const said: { role: "user" | "assistant"; text: string }[] = [];
   const done: Turn[] = [];
   let offered = "";
   for (let turn = 0; turn < turns; turn++) {
     const kind: Turn["kind"] = turn === 0 ? "opening" : turn === 3 ? "wrong" : turn === 6 ? "off subject" : "answer";
     const point = way === "point" ? nextPoint(chat, points) : undefined;
-    const key = point ? `${point.phrase}|${point.at}` : "";
+    const question = prepared.length ? prepared[nextPrepared % prepared.length] : undefined;
+    const key = point ? `${point.phrase}|${point.at}` : question ? `q${nextPrepared}` : "";
     const offeredBefore = !!key && key === offered;
     offered = key;
     try {
@@ -90,6 +108,7 @@ async function discuss(testCase: VideoCase, way: Way, keys: ReturnType<typeof ap
         action: "generate", settings, askSpeaker: false,
         messages: messages.map((message, index) => ({ ...message, id: `m${index}`, final: true, createdAt: "2026-01-01T00:00:00.000Z" })),
         video: about,
+        ...(question ? { videoQuestion: question.question } : {}),
         ...(point ? { videoPoint: { sentence: point.sentence, ...(point.phrase ? { phrase: point.phrase } : {}), ...(point.again ? { again: true } : {}) } } : {}),
       });
       const reply = ((await executeLlm(request as any, keys)) as { text: string }).text;
@@ -99,7 +118,14 @@ async function discuss(testCase: VideoCase, way: Way, keys: ReturnType<typeof ap
       // The hint under the question. With a part named, it is that part's saved
       // word. Otherwise the saved words are looked through for one that suits.
       let hints = counted && point!.phrase ? `${point!.phrase} — ${point!.meaning}` : "";
-      if (way !== "point" && ordered.length && /[?？]/.test(reply)) {
+      // A question written ahead brings the hints chosen for it.
+      const put = !!question && (turn === 0 || offeredBefore || asksQuestion(reply, question.question, nextPrepared >= prepared.length));
+      if (put) {
+        // Shown in the discussion: the words saved from that part of the video.
+        hints = question!.nearby.map((phrase) => `${phrase} — ${meaningOf(phrase)}`).join("\n");
+        nextPrepared++;
+      }
+      if ((way === "transcript" || way === "words") && ordered.length && /[?？]/.test(reply)) {
         const hintRequest = llmRequestSchema.parse({ action: "hints", settings: { ...settings, ...managedModel("hints") }, question: reply.slice(0, 4000), words: ordered.slice(0, 60) });
         hints = ((await executeLlm(hintRequest as any, keys)) as { hints?: string }).hints ?? "";
       }
@@ -120,7 +146,7 @@ async function discuss(testCase: VideoCase, way: Way, keys: ReturnType<typeof ap
     process.stdout.write(".");
   }
   console.log("");
-  return { done, ordered };
+  return { done, ordered, prepared };
 }
 
 const cell = (text: string) => text.replace(/\s+/g, " ").replace(/\|/g, "/").trim();
@@ -131,9 +157,18 @@ async function main() {
   for (const testCase of cases) {
     sections.push(`# ${testCase.id}\n\n${testCase.about}`);
     for (const way of ways) {
-      const { done, ordered } = await discuss(testCase, way, keys);
+      const { done, ordered, prepared } = await discuss(testCase, way, keys);
       if (way === ways[0])
         sections.push(`${ordered.length} saved words, in the order they come in the video:\n\n${ordered.map((word, index) => `${index + 1}. ${word.phrase} — ${word.meaning}`).join("\n")}`);
+      if (way === "prepared") {
+        const count = (pick: (item: (typeof prepared)[number]) => string[]) =>
+          `${new Set(prepared.flatMap(pick)).size} of ${ordered.length} saved words used; ${prepared.filter((item) => !pick(item).length).length} of ${prepared.length} questions with none`;
+        const list = (words: string[]) => (words.length ? words.join("; ") : "(none)");
+        const text = `### The questions written ahead, with their hints found two ways\n\n${prepared.map((item, index) =>
+          `${index + 1}. ${item.question} (${clock(item.from)}–${clock(item.to)})\n   - by place: ${list(item.nearby)}\n   - chosen: ${list(item.hints)}`).join("\n")}\n\nBy place: ${count((item) => item.nearby)}.\nChosen: ${count((item) => item.hints)}.`;
+        sections.push(text);
+        console.log(`\n${text}`);
+      }
       const used = ordered.filter((word) => done.some((turn) => turn.hints.split("\n").some((line) => line.startsWith(`${word.phrase} — `)))).length;
       sections.push([
         `## ${testCase.id}, ${way}`,
@@ -155,7 +190,7 @@ async function main() {
       console.log(done.map((turn, index) => `${index + 1}. ${turn.failure ? `Call failed: ${turn.failure}` : turn.reply}${turn.hints ? `\n     hint: ${turn.hints.replace(/\n/g, "; ")}` : ""}${turn.flags.length ? `\n     look at: ${turn.flags.join("; ")}` : ""}`).join("\n"));
     }
   }
-  const document = `# Video discussion eval\n\nChat prompt ${chatPromptVersion}. Three ways of telling the partner about the video are run side by side: "transcript" (the transcript only), "words" (plus the saved words in video order) and "point" (plus the part to ask about next, as the app does). The learner is played by the model, with one scripted wrong answer (turn 4) and one change of subject (turn 7). "Look at" marks replies worth reading closely; it is not a score.\n\n${sections.join("\n\n")}\n`;
+  const document = `# Video discussion eval\n\nChat prompt ${chatPromptVersion}. Ways of telling the partner about the video are run side by side: "transcript" (the transcript only), "prepared" (plus the next of a set of questions written ahead, each with saved words chosen for it as hints), "words" (plus the saved words in video order) and "point" (plus the part to ask about next, one saved word at a time). The learner is played by the model, with one scripted wrong answer (turn 4) and one change of subject (turn 7). "Look at" marks replies worth reading closely; it is not a score.\n\n${sections.join("\n\n")}\n`;
   mkdirSync(join("evals", "results"), { recursive: true });
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
   const file = join("evals", "results", `${stamp}-video-${cases.map((item) => item.id).join("-")}.md`);

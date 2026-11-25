@@ -192,6 +192,12 @@ export function videoPractice(conversation: Conversation, entries: Entry[]): Vid
 export const transcriptForPartner = (lines: VideoLine[]) =>
   lines.map((line) => line.text.replace(/\s+/g, " ").trim()).join(" ").slice(0, transcriptLimit);
 
+// The transcript with each line's time in seconds before it, for writing
+// questions: a question can then say which part of the video it is about, and
+// the words saved from that part are its hints.
+export const transcriptWithTimes = (lines: VideoLine[]) =>
+  lines.map((line) => `[${Math.round(line.start)}] ${line.text.replace(/\s+/g, " ").trim()}`).join("\n").slice(0, transcriptLimit);
+
 // A video found by searching YouTube, before it is saved.
 export const searchResultSchema = z.object({
   youtubeId: z.string().regex(/^[A-Za-z0-9_-]{6,20}$/),

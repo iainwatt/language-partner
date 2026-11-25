@@ -22,7 +22,7 @@ import { beginUsage, finishUsage, usageOverview } from "./usage";
 import { error as logError } from "firebase-functions/logger";
 import { ProviderRequestError } from "./providerErrors";
 import { mistakeDocuments } from "./mistakes";
-import { transcriptForPartner, videoSchema } from "../src/core/videos";
+import { transcriptForPartner, transcriptWithTimes, videoSchema } from "../src/core/videos";
 import { updateConversationAccess } from "./conversationAccess";
 import { z } from "zod";
 export { refreshSubscription, revenuecatWebhook } from "./subscriptions";
@@ -170,21 +170,22 @@ export const llm = onCall(
       // or the learner's own videos, never from the app.
       const summaryPath = (input.action === "generate" || input.action === "questions") && input.video
         ? `videoSummaries/${input.settings.target}_${input.video.youtubeId}` : undefined;
-      if ((input.action === "generate" || input.action === "questions") && input.video) {
-        const { transcript: _transcript, summary: _summary, ...video } = input.video;
+      if ((input.action === "generate" || input.action === "questions" || input.action === "videoQuestions") && input.video) {
+        const { transcript: _transcript, summary: _summary, ...video } = input.video as typeof input.video & { summary?: string };
         let about: { summary?: string; transcript?: string } = {};
         const transcript = async () => {
           for (const path of [`videos/${input.settings.target}/items/${video.youtubeId}`, `users/${request.auth!.uid}/videos/${video.youtubeId}`]) {
             const found = await getFirestore().doc(path).get();
             const stored = videoSchema.safeParse({ ...found.data(), id: found.id });
-            if (stored.success && stored.data.lines.length) return { transcript: transcriptForPartner(stored.data.lines) };
+            if (stored.success && stored.data.lines.length)
+              return { transcript: input.action === "videoQuestions" ? transcriptWithTimes(stored.data.lines) : transcriptForPartner(stored.data.lines) };
           }
           return {};
         };
         try {
           // A discussion is given the transcript on every turn. Writing
           // questions (older versions of the app) uses the kept summary.
-          if (input.action === "generate") about = await transcript();
+          if (input.action === "generate" || input.action === "videoQuestions") about = await transcript();
           else {
             const kept = (await getFirestore().doc(summaryPath!).get()).get("summary");
             about = typeof kept === "string" && kept.trim() ? { summary: kept.slice(0, 1200) } : await transcript();

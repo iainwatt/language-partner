@@ -37,7 +37,7 @@ export function managedModel(action: string, step?: string): ModelTarget {
     if (step === "meanings" || step === "rests") return { ...managedPartner, effort: "none" };
     return { ...managedWriter, effort: "low" };
   }
-  if (action === "questions") return { ...managedWriter, effort: "low" };
+  if (action === "questions" || action === "videoQuestions") return { ...managedWriter, effort: "low" };
   if (action === "review") return { ...managedPartner, effort: "low" };
   if (action === "generate" || action === "summarize") return { ...managedPartner, effort: "low" };
   return { ...managedPartner, effort: "none" };

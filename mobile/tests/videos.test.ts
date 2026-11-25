@@ -392,3 +392,40 @@ test("a video with few saved words still gets questions, and its words are liste
   assert.deepEqual(inVideoOrder(mine, video).map((entry) => entry.phrase), ["исполняется", "одевается", "зоопарк"]);
   assert.deepEqual(inVideoOrder(mine, undefined), mine);
 });
+
+test("a video's questions are written from its whole transcript, then its saved words are gone through for each", async () => {
+  const { chatInstruction, executeLlm, llmRequestSchema, questionHints } = await import("../server/llm");
+  const settings = { native: "en-US", target: "ru-RU", provider: "openai", model: "gpt-5.4", mode: "api", autoSpeak: false } as const;
+  const sent: any[] = [];
+  const transport = (async (_url: string, options: any) => {
+    sent.push(JSON.parse(options.body));
+    const text = sent.length === 1
+      ? JSON.stringify({ questions: [{ question: "Что Сабрина уже делает сама?", from: 0, to: 3 }, { question: "Куда она ходит?", from: 4, to: 4 }, { question: "Что она любит?", from: 4, to: 9 }] })
+      : JSON.stringify({ items: [{ question: 1, phrases: ["одевается", "чужое слово"] }, { question: 2, phrases: ["одевается"] }, { question: 3, phrases: ["одевается", "площадка"] }] });
+    return { ok: true, status: 200, headers: new Headers(), json: async () => ({ output_text: text, output: [{ content: [{ type: "output_text", text }] }], usage: {} }), text: async () => "" };
+  }) as unknown as typeof fetch;
+  const words = [{ phrase: "одевается", meaning: "gets dressed", sentence: "Она уже одевается сама.", at: 0 }, { phrase: "площадка", meaning: "playground", sentence: "Её любимое место это площадка.", at: 4 }];
+  const request = llmRequestSchema.parse({ action: "videoQuestions", settings, video: { youtubeId: "pyqW-FJwKDE", title: "Sabrina", transcript: "[0] Она уже одевается сама.\n[4] Её любимое место это площадка." }, words });
+  const result: any = await executeLlm(request as any, { openai: "test-secret" }, transport);
+  // The first request has the whole transcript and no words; the second has the questions and the words with their sentences.
+  assert.ok(JSON.stringify(sent[0]).includes("Её любимое место это площадка") && !JSON.stringify(sent[0].input).includes("gets dressed"));
+  assert.match(sent[0].instructions, /listening-comprehension questions.+never ask about the learner's own life/);
+  assert.ok(JSON.stringify(sent[1].input).includes("Куда она ходит?") && JSON.stringify(sent[1].input).includes("Она уже одевается сама."));
+  // Only the learner's own words are kept, and one word goes with two questions at most.
+  // "nearby" needs no request: the words saved from the part of the video each question is about.
+  assert.deepEqual(result.videoQuestions, [
+    { question: "Что Сабрина уже делает сама?", from: 0, to: 3, hints: ["одевается"], nearby: ["одевается"] },
+    { question: "Куда она ходит?", from: 4, to: 4, hints: ["одевается"], nearby: ["площадка"] },
+    { question: "Что она любит?", from: 4, to: 9, hints: ["площадка"], nearby: ["площадка"] },
+  ]);
+  assert.match(sent[0].instructions, /"from" and "to", the times of the first and last lines/);
+  const { transcriptWithTimes } = await import("../src/core/videos");
+  assert.equal(transcriptWithTimes([{ start: 0, text: "Она уже  одевается сама." }, { start: 4.4, text: "Да." }]), "[0] Она уже одевается сама.\n[4] Да.");
+  // No more than six to a question, and a reply that cannot be read gives none.
+  const many = ["а1", "а2", "а3", "а4", "а5", "а6", "а7"].map((phrase) => ({ phrase }));
+  assert.deepEqual(questionHints(JSON.stringify({ items: [{ question: 1, phrases: many.map((item) => item.phrase) }] }), 1, many), [["а1", "а2", "а3", "а4", "а5", "а6"]]);
+  assert.deepEqual(questionHints("no", 2, many), [[], []]);
+  // In the discussion the partner is given the next of them to ask.
+  const told = chatInstruction({ action: "generate", settings, messages: [{ id: "a", role: "assistant", text: "Привет!", final: true, createdAt: "" }], video: { youtubeId: "pyqW-FJwKDE", title: "Sabrina", words: [] }, videoQuestion: "Куда она ходит?" } as any);
+  assert.match(told, /come back to the video\. The next question to ask: "Куда она ходит\?"$/);
+});
