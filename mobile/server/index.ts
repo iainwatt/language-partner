@@ -173,12 +173,14 @@ export const llm = onCall(
       if ((input.action === "generate" || input.action === "questions") && input.video) {
         const { transcript: _transcript, summary: _summary, ...video } = input.video;
         let about: { summary?: string; transcript?: string } = {};
-        // Needed to open a discussion, and to write its questions.
-        if (input.action === "questions" || !input.messages.some((message) => message.role === "assistant")) {
+        // The summary goes with every turn of a discussion. The transcript it
+        // is made from is read only to open one, or to write its questions.
+        const making = input.action === "questions" || !input.messages.some((message) => message.role === "assistant");
+        {
           try {
             const kept = (await getFirestore().doc(summaryPath!).get()).get("summary");
             if (typeof kept === "string" && kept.trim()) about = { summary: kept.slice(0, 1200) };
-            else
+            else if (making)
               for (const path of [`videos/${input.settings.target}/items/${video.youtubeId}`, `users/${request.auth.uid}/videos/${video.youtubeId}`]) {
                 const found = await getFirestore().doc(path).get();
                 const stored = videoSchema.safeParse({ ...found.data(), id: found.id });

@@ -100,7 +100,7 @@ import { defaultReadingSpeed, meaningKey, restKey } from "./src/core/practice";
 import { PracticeScreen } from "./src/ui/PracticeScreen";
 import { VideoScreen, VideosScreen } from "./src/ui/VideoScreen";
 import { removeVideo, useAdmin, useVideos } from "./src/services/videos";
-import { addedToday, asksQuestion, linksPerDay, linkVideoEntries, makeVideoConversation, nextQuestion, savedFromLink, videoContext, videoContextId, videoPractice, wordsNeedingQuestions, youtubeId, type Video } from "./src/core/videos";
+import { addedToday, asksQuestion, linesNeedingQuestions, linksPerDay, linkVideoEntries, makeVideoConversation, nextQuestion, savedFromLink, videoContext, videoContextId, videoPractice, withCurrentQuestions, wordsNeedingQuestions, youtubeId, type Video } from "./src/core/videos";
 import { RecordScreen } from "./src/ui/RecordScreen";
 import { ReadingScreen, type ReadingSource } from "./src/ui/ReadingScreen";
 import { saveReading, useReadings } from "./src/services/readings";
@@ -663,7 +663,7 @@ function LanguagePartner() {
       const askSpeaker = !data!.settings.speaker && !data!.settings.speakerAsked;
       // In a video's discussion the partner is offered a question prepared from
       // what the learner saved, in place of the whole list of their words.
-      const prepared = conversation.video ? nextQuestion({ ...conversation, messages }) : undefined;
+      const prepared = conversation.video ? nextQuestion(withCurrentQuestions({ ...conversation, messages })) : undefined;
       const { text: answer, corrections, meant, speaker } = await replyWithCorrections(
         messages,
         settings,
@@ -673,13 +673,14 @@ function LanguagePartner() {
         conversation.grammar,
         conversation.roleplay,
         account?.displayName?.trim().split(/\s+/)[0],
-        // A video's discussion is an ordinary chat once it has been opened.
-        undefined,
+        // Which video is being discussed; the server adds what it is about.
+        conversation.video ? { ...conversation.video, words: [] } : undefined,
         askSpeaker,
         // In an ordinary chat the partner is told what the learner has saved in it.
         conversation.video ? undefined : contextEntries(data!.entries, contextId(conversation)),
         prepared?.question,
         !!prepared?.times,
+        prepared?.sentence,
       );
       const replyId = id();
       // The partner put the prepared question: its word is the hint, and it is not offered again.
@@ -698,12 +699,12 @@ function LanguagePartner() {
           ...(settings.mode === "api" ? { provider: settings.provider } : {}),
           ...(corrections ? { corrections } : {}),
           ...(meant ? { meant } : {}),
-          ...(asked ? { hints: `${asked.phrase} — ${asked.meaning}` } : {}),
+          ...(asked?.phrase ? { hints: `${asked.phrase} — ${asked.meaning}` } : {}),
         },
       ]);
       if (asked)
         await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => item.id !== conversation.id ? item
-          : { ...item, questions: item.questions?.map((question) => (question.phrase === asked.phrase ? { ...question, times: (question.times ?? 0) + 1 } : question)) }) }));
+          : { ...item, questions: item.questions?.map((question) => (question.question === asked.question ? { ...question, times: (question.times ?? 0) + 1 } : question)) }) }));
       afterReply(conversation, replyId, answer);
       if (spoke.current && settings.autoSpeak)
         await audio.play("chat", spokenMessage(answer, conversation), conversation.target);
@@ -797,20 +798,22 @@ function LanguagePartner() {
   }
   // Write questions for the saved words of a video that have none yet, a batch
   // at a time. Each is made from the sentence its word was saved from.
-  async function prepareQuestions(chat: Conversation) {
+  async function prepareQuestions(stored: Conversation) {
+    const chat = withCurrentQuestions(stored);
     if (!chat.video || settings.mode !== "api" || preparing.current.has(chat.id)) return;
     const video = allVideos.find((item) => item.youtubeId === chat.video!.youtubeId);
-    const missing = wordsNeedingQuestions(chat, data!.entries, video).slice(0, 30);
+    // The saved words first; lines of the video make up the number when few were saved.
+    const missing = [...wordsNeedingQuestions(chat, data!.entries, video), ...linesNeedingQuestions(chat, data!.entries, video)].slice(0, 30);
     if (!missing.length) return;
     preparing.current.add(chat.id);
     try {
       const questions = await videoQuestions(missing.map(({ at: _at, ...word }) => word), { ...settings, native: chat.native, target: chat.target }, chat.video);
       await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => {
         if (item.id !== chat.id) return item;
-        const have = item.questions ?? [];
+        const have = withCurrentQuestions(item).questions ?? [];
         const fresh = missing.flatMap((word, index) =>
-          questions[index] && !have.some((old) => old.phrase === word.phrase)
-            ? [{ phrase: word.phrase, meaning: word.meaning, question: questions[index], ...(word.at === undefined ? {} : { at: word.at }) }] : []);
+          questions[index] && !have.some((old) => (word.phrase ? old.phrase === word.phrase : !old.phrase && old.at === word.at))
+            ? [{ phrase: word.phrase, meaning: word.meaning, question: questions[index], sentence: word.sentence, ...(word.at === undefined ? {} : { at: word.at }) }] : []);
         return { ...item, questions: [...have, ...fresh].slice(0, 400) };
       }) }));
     } catch {
@@ -2140,6 +2143,7 @@ function LanguagePartner() {
             key={sheetContext.id}
             context={sheetContext}
             entries={data.entries}
+            video={allVideos.find((item) => videoContextId(item.youtubeId) === sheetContext.id)}
             isNew={sheetIsNew}
             summaryLanguage={sheetSummaryLanguage ?? sheetContext.native}
             canSummarize={!!sheetSource && settings.mode === "api"}

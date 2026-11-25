@@ -112,13 +112,16 @@ export const conversationSchema = z.object({
   // The one discussion of a "Watch and repeat" video. Its words are those saved from the video.
   video: z.object({ youtubeId: z.string().regex(/^[A-Za-z0-9_-]{6,20}$/), title: z.string().max(200) }).optional(),
   // For a video's discussion: questions prepared from the sentences its saved
-  // words came from, one for each word. `at` is where in the video the word
+  // words came from, one for each word, and from other lines of the video when
+  // few words were saved; those have an empty phrase. `at` is where in the video the word
   // comes, in seconds, so they can be asked in the order of the video; `times`
   // is how often the partner has put the question.
   questions: z.array(z.object({
     phrase: z.string().max(300),
     meaning: z.string().max(300),
     question: z.string().max(600),
+    // What the video says there, which the answer is checked against.
+    sentence: z.string().max(600).optional(),
     at: z.number().min(0).optional(),
     times: z.number().int().min(0).optional(),
   })).max(400).optional(),

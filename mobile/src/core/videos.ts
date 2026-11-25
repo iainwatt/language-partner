@@ -295,6 +295,38 @@ export function wordsNeedingQuestions(conversation: Conversation, entries: Entry
     // Words not found in the transcript go last.
     .sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
 }
+// Questions written before they were comprehension questions carry no sentence
+// of the video. They are set aside, and written again in the new way.
+export const withCurrentQuestions = (conversation: Conversation): Conversation =>
+  conversation.questions?.some((item) => !item.sentence) ? { ...conversation, questions: conversation.questions.filter((item) => item.sentence) } : conversation;
+// A video's discussion has at least this many questions, however few words were saved.
+export const questionsWanted = 10;
+// Lines of the video to ask about when the saved words do not give enough
+// questions: spread evenly through it, leaving out very short lines and those
+// a saved word's question is already about. They have no phrase.
+export function linesNeedingQuestions(conversation: Conversation, entries: Entry[], video?: Video, wanted = questionsWanted) {
+  if (!video) return [];
+  const words = wordsNeedingQuestions(conversation, entries, video);
+  const need = wanted - (conversation.questions ?? []).length - words.length;
+  if (need <= 0) return [];
+  const taken = new Set([...(conversation.questions ?? []), ...words].flatMap((item) => (item.at === undefined ? [] : [item.at])));
+  const lines = video.lines.filter((line) => !taken.has(line.start) && (line.text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0) >= 4);
+  const picked = new Set(Array.from({ length: Math.min(need, lines.length) }, (_, index) => Math.floor(((index + 0.5) * lines.length) / Math.min(need, lines.length))));
+  return lines.filter((_, index) => picked.has(index)).map((line) => ({ phrase: "", meaning: "", sentence: line.text.replace(/\s+/g, " ").trim().slice(0, 600), at: line.start }));
+}
+// The words saved from a video in the order they come in it, whatever order
+// they were saved in. Words not found in the transcript keep their order, last.
+export function inVideoOrder<T extends { phrase: string; example?: { text: string } }>(entries: T[], video?: Video): T[] {
+  if (!video) return entries;
+  const flat = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase();
+  const place = (entry: T) => {
+    const example = entry.example?.text.trim() ?? "";
+    const at = (example ? video.lines.findIndex((line) => flat(line.text).includes(flat(example))) : -1);
+    const found = at >= 0 ? at : video.lines.findIndex((line) => savedRanges(line.text, [entry.phrase]).length);
+    return found < 0 ? Infinity : found;
+  };
+  return entries.map((entry, index) => ({ entry, index, at: place(entry) })).sort((a, b) => a.at - b.at || a.index - b.index).map((item) => item.entry);
+}
 // The next prepared question for the partner to ask: the one put least often,
 // and among those the earliest in the video. So they are gone through in the
 // order of the video, and then again from the start.

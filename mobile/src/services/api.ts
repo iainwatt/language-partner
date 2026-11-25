@@ -66,6 +66,8 @@ export async function replyWithCorrections(
   // In a video's discussion: a prepared question the partner may ask next.
   suggestedQuestion?: string,
   suggestedAgain = false,
+  // What the video says where that question comes from.
+  suggestedSentence?: string,
 ): Promise<{ text: string; corrections?: string; meant?: string; speaker?: "male" | "female" }> {
   if (settings.mode === "demo" && video) return { text: "Sign in to talk about this video with your partner." };
   if (settings.mode === "demo") return { text: await demoOrRoleplay(messages, settings, grammar, roleplay) };
@@ -77,7 +79,7 @@ export async function replyWithCorrections(
     ...(learnerName && !settings.speaker ? { learnerName: learnerName.slice(0, 60) } : {}),
     askSpeaker: askSpeaker && !settings.speaker,
     ...(lexicon?.length && !video && !practice && !grammar && !roleplay ? { lexicon: scriptWords(lexicon, 60) } : {}),
-    ...(suggestedQuestion ? { suggestedQuestion: suggestedQuestion.slice(0, 600), ...(suggestedAgain ? { suggestedAgain: true } : {}) } : {}),
+    ...(suggestedQuestion ? { suggestedQuestion: suggestedQuestion.slice(0, 600), ...(suggestedAgain ? { suggestedAgain: true } : {}), ...(suggestedSentence ? { suggestedSentence: suggestedSentence.slice(0, 600) } : {}) } : {}),
     ...(practice ? { practice } : {}),
     ...(grammar ? { grammar } : {}),
     ...(roleplay ? { roleplay } : {}),
