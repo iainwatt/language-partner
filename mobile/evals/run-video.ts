@@ -107,7 +107,15 @@ async function discuss(testCase: VideoCase, way: Way, keys: ReturnType<typeof ap
       said.push({ role: "assistant", text: reply });
       done.push({ point, learner, kind, reply, counted, hints, flags: flagsFor(reply, hints, kind) });
     } catch (error) {
-      done.push({ point, learner: "", kind, reply: "", counted: false, hints: "", flags: [], failure: (error as Error).message });
+      const failure = (error as Error).message;
+      done.push({ point, learner: "", kind, reply: "", counted: false, hints: "", flags: [], failure });
+      // A key the provider refuses will fail every call: say so once and stop.
+      if (/could not be authenticated/i.test(failure)) {
+        console.error(`\n${failure}\nThe OpenAI key was refused. The eval reads LLM_API_KEYS from the environment, or else from functions/.secret.local. To use the key the deployed app uses:\n  LLM_API_KEYS="$(npx firebase functions:secrets:access LLM_API_KEYS --project YOUR_PROJECT)" npm run eval:video`);
+        process.exit(1);
+      }
+      // Without an opening there is no conversation to carry on.
+      if (!said.length) break;
     }
     process.stdout.write(".");
   }
