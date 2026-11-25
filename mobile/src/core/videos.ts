@@ -247,15 +247,15 @@ export const hintsWanted = 3;
 export const suggestionMark = "+ ";
 // The lines under a question, one hint to a line as "word — meaning": the
 // learner's own saved words first, every one, then suggested words while
-// there are fewer than three lines. A suggestion the learner has already
-// saved, or that one of their phrases takes in, is left out.
+// there are fewer than three lines. A suggestion that overlaps one of their
+// own phrases, either inside it or around it, is left out.
 export function hintLines(saved: { phrase: string; meaning: string }[], suggestions: { phrase: string; meaning: string }[] = []): string {
   const plain = (text: string) => ` ${text.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
   const line = (word: { phrase: string; meaning: string }) => (word.meaning.trim() ? `${word.phrase.trim()} — ${word.meaning.trim()}` : word.phrase.trim());
   const lines = saved.map(line);
   for (const word of suggestions) {
     if (lines.length >= hintsWanted) break;
-    if (!word.phrase.trim() || saved.some((mine) => plain(mine.phrase).includes(plain(word.phrase)))) continue;
+    if (!word.phrase.trim() || saved.some((mine) => plain(mine.phrase).includes(plain(word.phrase)) || plain(word.phrase).includes(plain(mine.phrase)))) continue;
     if (!lines.includes(`${suggestionMark}${line(word)}`)) lines.push(`${suggestionMark}${line(word)}`);
   }
   return lines.join("\n").slice(0, 4000);

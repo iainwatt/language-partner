@@ -470,6 +470,8 @@ test("a video's discussion goes through its written questions in order, with hin
   assert.equal(hintLines([], suggestions), "+ сама — herself\n+ одевается — dresses\n+ каждое утро — every morning");
   // Their own words come first and all show; a suggestion they have already saved is left out.
   assert.equal(hintLines([{ phrase: "одевается", meaning: "gets dressed" }], suggestions), "одевается — gets dressed\n+ сама — herself\n+ каждое утро — every morning");
+  // So is one that wraps a phrase of theirs: it would say the same thing twice.
+  assert.equal(hintLines([{ phrase: "каждое утро", meaning: "every morning" }], [{ phrase: "одевается сама каждое утро", meaning: "dresses herself every morning" }, { phrase: "сама", meaning: "herself" }]), "каждое утро — every morning\n+ сама — herself");
   const three = [{ phrase: "а", meaning: "1" }, { phrase: "б", meaning: "2" }, { phrase: "в", meaning: "" }, { phrase: "г", meaning: "4" }];
   assert.equal(hintLines(three, suggestions), "а — 1\nб — 2\nв\nг — 4");
   assert.deepEqual(readHint("+ каждое утро — every morning"), { suggested: true, phrase: "каждое утро", meaning: "every morning" });
