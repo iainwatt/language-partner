@@ -144,6 +144,8 @@ export const llmRequestSchema = z.discriminatedUnion("action", [
       // Where in the video it was saved from, in seconds.
       at: z.number().min(0).optional(),
     })).max(150).default([]),
+    // Questions already asked about this video, when a new set is wanted.
+    asked: z.array(z.string().max(600)).max(60).optional(),
   }),
   z.object({
     // Which of the learner's saved words would suit an answer to the partner's question.
@@ -557,7 +559,7 @@ export async function executeLlm(
     const saved = [...new Set(input.words.flatMap((word) => (word.at === undefined ? [] : [Math.round(word.at)])))].sort((a, b) => a - b);
     const written = await generate(
       input.settings,
-      [{ role: "user", text: JSON.stringify({ title: input.video.title, transcript: input.video.transcript, saved, ...(input.settings.level?.[input.settings.target] ? { level: input.settings.level[input.settings.target] } : {}) }) }],
+      [{ role: "user", text: JSON.stringify({ title: input.video.title, transcript: input.video.transcript, saved, ...(input.asked?.length ? { asked: input.asked } : {}), ...(input.settings.level?.[input.settings.target] ? { level: input.settings.level[input.settings.target] } : {}) }) }],
       stepPrompt.videoQuestions(languageName(input.settings.native), target, count),
       keys, transport, observeUsage,
       modelOptions("videoQuestions", input.settings.model, undefined, { format: videoQuestionsSchemaFormat, deadlineMs }),

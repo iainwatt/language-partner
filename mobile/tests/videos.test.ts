@@ -430,6 +430,11 @@ test("a video's questions are written from its whole transcript, and take the wo
   assert.deepEqual(wordsByQuestion([{ from: 10, to: 20 }, { from: 60, to: 70 }], [{ phrase: "а", at: 28 }, { phrase: "б", at: 50 }, { phrase: "в", at: 40 }, { phrase: "г" }]), [["а"], ["б"]]);
   // All of them are shown; only the same phrase saved twice is shown once.
   assert.deepEqual(shownHints(["а1", "а2", "а3", "а4", "а5", "а6", "А1."]), ["а1", "а2", "а3", "а4", "а5", "а6"]);
+  // A new set is asked for by saying what has been asked already.
+  assert.equal(JSON.parse(sent[0].input[0].content).asked, undefined);
+  await executeLlm(llmRequestSchema.parse({ ...request, asked: ["Что она любит?"] }) as any, { openai: "test-secret" }, transport);
+  assert.deepEqual(JSON.parse(sent[1].input[0].content).asked, ["Что она любит?"]);
+  assert.match(sent[1].instructions, /"asked", if it is there, lists questions the learner has already been asked.+write different ones/);
   // In the discussion the partner is given the next of them to ask.
   const told = chatInstruction({ action: "generate", settings, messages: [{ id: "a", role: "assistant", text: "Привет!", final: true, createdAt: "" }], video: { youtubeId: "pyqW-FJwKDE", title: "Sabrina", words: [] }, videoQuestion: "Что она любит?" } as any);
   assert.match(told, /come back to the video\. The next question to ask: "Что она любит\?"$/);

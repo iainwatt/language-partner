@@ -213,6 +213,7 @@ function LanguagePartner() {
   const [liveReading, setLiveReading] = useState<ReadingSource | null>(null);
   const [watching, setWatching] = useState<Video | null>(null);
   const [restartingVideo, setRestartingVideo] = useState(false);
+  const [renewingQuestions, setRenewingQuestions] = useState(false);
   const videoPhrases = useMemo(
     () => (watching && data ? data.entries.filter((entry) => entry.target === watching.language).map((entry) => entry.phrase) : []),
     [watching, data],
@@ -821,12 +822,14 @@ function LanguagePartner() {
   // Have the comprehension questions for a video written, once, and keep them
   // with its discussion. Returns the discussion with them, or as it was if
   // they could not be written; the partner then asks from the transcript alone.
-  async function prepareVideoQuestions(chat: Conversation): Promise<Conversation> {
-    if (!chat.video || settings.mode !== "api" || videoQuestionsOf(chat).length || preparing.current.has(chat.id)) return chat;
+  // With `fresh`, a new set is written in place of the one there, different from it.
+  async function prepareVideoQuestions(chat: Conversation, fresh = false): Promise<Conversation> {
+    if (!chat.video || settings.mode !== "api" || (!fresh && videoQuestionsOf(chat).length) || preparing.current.has(chat.id)) return chat;
     const video = allVideos.find((item) => item.youtubeId === chat.video!.youtubeId);
     preparing.current.add(chat.id);
     try {
-      const written = await videoQuestions({ ...settings, native: chat.native, target: chat.target }, chat.video, videoWords(chat, data!.entries, video));
+      const written = await videoQuestions({ ...settings, native: chat.native, target: chat.target }, chat.video, videoWords(chat, data!.entries, video),
+        fresh ? videoQuestionsOf(chat).map((item) => item.question) : []);
       if (!written.length) return chat;
       const questions = written.slice(0, 30).map((item) => ({ phrase: "", meaning: "", question: item.question, translation: item.translation, from: item.from, to: item.to, at: item.from, suggestions: (item.suggestions ?? []).slice(0, 4) }));
       await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === chat.id ? { ...item, questions } : item)) }));
@@ -901,6 +904,24 @@ function LanguagePartner() {
       ? { ...item, title: conversation.video!.title, questions: item.questions?.map(({ times: _times, ...question }) => question) } : item) }));
     draft("");
     await openVideoDiscussion(cleared);
+  }
+  // Clear the discussion and begin it again with a new set of questions.
+  async function newVideoQuestions() {
+    if (!conversation.video || busy) return;
+    await audio.stop();
+    setBusy(true);
+    setNotice("Writing new questions about the video…");
+    let fresh = conversation;
+    try {
+      fresh = await prepareVideoQuestions(conversation, true);
+    } finally {
+      setBusy(false);
+      setNotice("");
+    }
+    if (fresh === conversation) { report("New questions could not be written just now. The conversation is as it was."); return; }
+    await updateConversation([]);
+    draft("");
+    await openVideoDiscussion({ ...fresh, messages: [] });
   }
   async function prepareRoleplayOpening(next: Conversation) {
     if (!next.roleplay) throw new Error("This conversation has no roleplay scenario.");
@@ -1313,6 +1334,14 @@ function LanguagePartner() {
                       }}>{restartingVideo ? "Confirm: clear and start again" : "Start conversation again"}</Button>
                     )}
                     {restartingVideo && <Button small onPress={() => setRestartingVideo(false)}>Keep it</Button>}
+                    {conversation.messages.length > 0 && !restartingVideo && settings.mode === "api" && (
+                      <Button small icon={RotateCcw} disabled={busy} onPress={() => {
+                        if (!renewingQuestions) return setRenewingQuestions(true);
+                        setRenewingQuestions(false);
+                        void safely(newVideoQuestions);
+                      }}>{renewingQuestions ? "Confirm: clear and ask new questions" : "New questions"}</Button>
+                    )}
+                    {renewingQuestions && <Button small onPress={() => setRenewingQuestions(false)}>Keep it</Button>}
                   </View>
                 </View>
               )}
