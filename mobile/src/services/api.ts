@@ -98,9 +98,9 @@ export async function videoQuestions(
   settings: Settings,
   video: { youtubeId: string; title: string },
   words: { phrase: string; meaning: string; sentence: string; at?: number }[],
-): Promise<{ question: string; translation: string; from: number; to: number }[]> {
+): Promise<{ question: string; translation: string; from: number; to: number; suggestions?: { phrase: string; meaning: string }[] }[]> {
   if (settings.mode !== "api") return [];
-  return (await call<{ videoQuestions?: { question: string; translation: string; from: number; to: number }[] }>({
+  return (await call<{ videoQuestions?: { question: string; translation: string; from: number; to: number; suggestions?: { phrase: string; meaning: string }[] }[] }>({
     action: "videoQuestions", settings,
     video: { youtubeId: video.youtubeId, title: video.title.slice(0, 200) },
     words: words.slice(0, 150).map((word) => ({ phrase: word.phrase.slice(0, 300), meaning: word.meaning.slice(0, 300), sentence: word.sentence.slice(0, 600), ...(word.at === undefined ? {} : { at: word.at }) })),

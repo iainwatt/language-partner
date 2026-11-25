@@ -208,8 +208,22 @@ export const videoQuestionsSchemaFormat: JsonSchemaFormat = {
         type: "array",
         items: {
           type: "object",
-          properties: { question: { type: "string" }, translation: { type: "string" }, from: { type: "integer" }, to: { type: "integer" } },
-          required: ["question", "translation", "from", "to"],
+          properties: {
+            question: { type: "string" },
+            translation: { type: "string" },
+            from: { type: "integer" },
+            to: { type: "integer" },
+            suggestions: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { phrase: { type: "string" }, meaning: { type: "string" } },
+                required: ["phrase", "meaning"],
+                additionalProperties: false,
+              },
+            },
+          },
+          required: ["question", "translation", "from", "to", "suggestions"],
           additionalProperties: false,
         },
       },

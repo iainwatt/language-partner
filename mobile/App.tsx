@@ -100,7 +100,7 @@ import { defaultReadingSpeed, meaningKey, restKey } from "./src/core/practice";
 import { PracticeScreen } from "./src/ui/PracticeScreen";
 import { VideoScreen, VideosScreen } from "./src/ui/VideoScreen";
 import { removeVideo, useAdmin, useVideos } from "./src/services/videos";
-import { addedToday, asksQuestion, hintsFor, nextVideoQuestion, videoQuestionsOf, videoWords, withQuestionPut, linksPerDay, linkVideoEntries, makeVideoConversation, savedFromLink, videoContext, videoContextId, youtubeId, type Video } from "./src/core/videos";
+import { addedToday, asksQuestion, hintsFor, lineWith, nextVideoQuestion, readHint, withHintSaved, videoQuestionsOf, videoWords, withQuestionPut, linksPerDay, linkVideoEntries, makeVideoConversation, savedFromLink, videoContext, videoContextId, youtubeId, type Video } from "./src/core/videos";
 import { RecordScreen } from "./src/ui/RecordScreen";
 import { ReadingScreen, type ReadingSource } from "./src/ui/ReadingScreen";
 import { saveReading, useReadings } from "./src/services/readings";
@@ -801,6 +801,23 @@ function LanguagePartner() {
     if (words.length && /[?？]/.test(text))
       void partnerHints(text, words, languages).then((hints) => { if (hints) void add({ hints }); }).catch(() => {});
   }
+  // A word suggested under a question in a video's discussion, taken by the
+  // learner as their own: saved with the line of the video it comes from, and
+  // shown from then on as one of theirs.
+  async function saveSuggestedHint(messageId: string, phrase: string, meaning: string) {
+    if (!conversation.video || !phrase || !meaning) return;
+    const video = allVideos.find((item) => item.youtubeId === conversation.video!.youtubeId);
+    const question = videoQuestionsOf(conversation).find((item) => item.suggestions?.some((word) => word.phrase === phrase));
+    const line = lineWith(video, phrase, question?.from, question?.to);
+    const input = { phrase, meaning, native: conversation.native, target: conversation.target, ...(line?.translation ? { example: { text: line.text.trim().slice(0, 600), translation: line.translation } } : {}) };
+    await mutate((previous) => ({
+      ...previous,
+      entries: saveEntry(previous.entries, { ...input, conversationId: conversation.id }).entries,
+      conversations: previous.conversations.map((item) => (item.id !== conversation.id ? item
+        : { ...item, messages: item.messages.map((message) => (message.id === messageId && message.hints ? { ...message, hints: withHintSaved(message.hints, phrase) } : message)) })),
+    }));
+    report("Saved to your dictionary and this video.");
+  }
   // Have the comprehension questions for a video written, once, and keep them
   // with its discussion. Returns the discussion with them, or as it was if
   // they could not be written; the partner then asks from the transcript alone.
@@ -811,7 +828,7 @@ function LanguagePartner() {
     try {
       const written = await videoQuestions({ ...settings, native: chat.native, target: chat.target }, chat.video, videoWords(chat, data!.entries, video));
       if (!written.length) return chat;
-      const questions = written.slice(0, 30).map((item) => ({ phrase: "", meaning: "", question: item.question, translation: item.translation, from: item.from, to: item.to, at: item.from }));
+      const questions = written.slice(0, 30).map((item) => ({ phrase: "", meaning: "", question: item.question, translation: item.translation, from: item.from, to: item.to, at: item.from, suggestions: (item.suggestions ?? []).slice(0, 4) }));
       await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === chat.id ? { ...item, questions } : item)) }));
       return { ...chat, questions };
     } catch {
@@ -1372,12 +1389,19 @@ function LanguagePartner() {
                       once it has been answered they have done their job. */}
                   {!!message.hints && message.id === lastPartnerMessageId && conversation.messages.at(-1)?.id === message.id && (
                     // Plainly, straight after the question: the word in bold, then what it means.
-                    <View accessible accessibilityLabel={`Words you could use. ${message.hints}`} style={styles.hints}>
+                    // A suggested word, not yet one of the learner's, is lighter and is saved with a tap.
+                    <View style={styles.hints}>
                       {message.hints.split("\n").map((line) => {
-                        const [phrase, ...rest] = line.split(/\s+[—–-]\s+/);
-                        return (
-                          <Text key={line} selectable style={styles.hintText}>
-                            <Text style={styles.hintWord}>{phrase}</Text>{rest.length ? `  ${rest.join(" — ")}` : ""}
+                        const hint = readHint(line);
+                        return hint.suggested ? (
+                          <Text key={line} style={styles.hintText} accessibilityRole="button"
+                            accessibilityLabel={`Suggested word: ${hint.phrase}, ${hint.meaning}. Tap to save it.`}
+                            onPress={() => void safely(() => saveSuggestedHint(message.id, hint.phrase, hint.meaning))}>
+                            <Text style={styles.hintSuggested}>{hint.phrase}</Text>{hint.meaning ? `  ${hint.meaning}` : ""}<Text style={styles.hintSave}>  ＋ save</Text>
+                          </Text>
+                        ) : (
+                          <Text key={line} selectable style={styles.hintText} accessibilityLabel={`A word you saved: ${hint.phrase}${hint.meaning ? `, ${hint.meaning}` : ""}`}>
+                            <Text style={styles.hintWord}>{hint.phrase}</Text>{hint.meaning ? `  ${hint.meaning}` : ""}
                           </Text>
                         );
                       })}
@@ -2778,6 +2802,8 @@ const styles = StyleSheet.create({
   translationText: { alignSelf: "stretch", color: c.muted, fontFamily: fonts.serif, fontSize: 17, lineHeight: 25 },
   hintText: { color: c.muted, fontFamily: fonts.serif, fontSize: 18, lineHeight: 27 },
   hintWord: { color: c.ink, fontWeight: "700" },
+  hintSuggested: { color: c.ink, fontStyle: "italic" },
+  hintSave: { color: c.muted, fontFamily: fonts.sans, fontSize: 13 },
   correctionsText: { color: c.ink, fontFamily: fonts.sans, fontSize: 15, lineHeight: 22 },
   notice: {
     paddingHorizontal: 20,

@@ -128,6 +128,9 @@ export const conversationSchema = z.object({
     translation: z.string().max(600).optional(),
     from: z.number().min(0).optional(),
     to: z.number().min(0).optional(),
+    // Words from that part suggested for the answer, shown when the learner
+    // has saved few of their own there.
+    suggestions: z.array(z.object({ phrase: z.string().max(300), meaning: z.string().max(300) })).max(4).optional(),
     at: z.number().min(0).optional(),
     times: z.number().int().min(0).optional(),
   })).max(400).optional(),

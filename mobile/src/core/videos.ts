@@ -239,20 +239,49 @@ export function videoWords(conversation: Conversation, entries: Entry[], video?:
   return wordsNeedingQuestions({ ...conversation, questions: [] }, entries, video)
     .sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || within(a) - within(b));
 }
-// The hints under a question, one to a line as "word — meaning": the words
-// saved from its part of the video, as they stand now. A word saved after the
-// questions were written is found the same way.
+// With fewer of the learner's own words than this under a question,
+// suggested words make up the number.
+export const hintsWanted = 3;
+// A suggested word is marked at the start of its line, to be shown as a
+// suggestion and saved with a tap.
+export const suggestionMark = "+ ";
+// The lines under a question, one hint to a line as "word — meaning": the
+// learner's own saved words first, every one, then suggested words while
+// there are fewer than three lines. A suggestion the learner has already
+// saved, or that one of their phrases takes in, is left out.
+export function hintLines(saved: { phrase: string; meaning: string }[], suggestions: { phrase: string; meaning: string }[] = []): string {
+  const plain = (text: string) => ` ${text.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  const line = (word: { phrase: string; meaning: string }) => (word.meaning.trim() ? `${word.phrase.trim()} — ${word.meaning.trim()}` : word.phrase.trim());
+  const lines = saved.map(line);
+  for (const word of suggestions) {
+    if (lines.length >= hintsWanted) break;
+    if (!word.phrase.trim() || saved.some((mine) => plain(mine.phrase).includes(plain(word.phrase)))) continue;
+    if (!lines.includes(`${suggestionMark}${line(word)}`)) lines.push(`${suggestionMark}${line(word)}`);
+  }
+  return lines.join("\n").slice(0, 4000);
+}
+// The hints under a question in a discussion: the words saved from its part
+// of the video, as they stand now, so a word saved after the questions were
+// written is found the same way; then its suggested words if those are few.
 export function hintsFor(question: VideoQuestion, conversation: Conversation, entries: Entry[], video?: Video): string {
   const words = videoWords(conversation, entries, video);
   const all = videoQuestionsOf(conversation);
-  const mine = wordsByQuestion(all, words)[all.findIndex((item) => item.question === question.question)] ?? [];
-  return shownHints(mine)
-    .map((phrase) => {
-      const meaning = words.find((word) => word.phrase === phrase)?.meaning.trim();
-      return meaning ? `${phrase.trim()} — ${meaning}` : phrase.trim();
-    })
-    .join("\n")
-    .slice(0, 4000);
+  const mine = shownHints(wordsByQuestion(all, words)[all.findIndex((item) => item.question === question.question)] ?? []);
+  return hintLines(mine.map((phrase) => ({ phrase, meaning: words.find((word) => word.phrase === phrase)?.meaning ?? "" })), question.suggestions);
+}
+// A hint line taken apart: whether it is a suggestion, the word, and its meaning.
+export function readHint(line: string) {
+  const suggested = line.startsWith(suggestionMark);
+  const [phrase, ...rest] = (suggested ? line.slice(suggestionMark.length) : line).split(/\s+[—–-]\s+/);
+  return { suggested, phrase: phrase.trim(), meaning: rest.join(" — ").trim() };
+}
+// A suggested word the learner has taken as their own: its line loses the mark.
+export const withHintSaved = (hints: string, phrase: string) =>
+  hints.split("\n").map((line) => (line.startsWith(suggestionMark) && readHint(line).phrase === phrase ? line.slice(suggestionMark.length) : line)).join("\n");
+// The line of a video a phrase comes from, for the example saved with it.
+export function lineWith(video: Video | undefined, phrase: string, from = 0, to = Infinity) {
+  const has = (line: VideoLine) => savedRanges(line.text, [phrase]).length > 0;
+  return video?.lines.find((line) => line.start >= from - 15 && line.start <= to + 15 && has(line)) ?? video?.lines.find(has);
 }
 
 // The transcript with each line's time in seconds before it, for writing

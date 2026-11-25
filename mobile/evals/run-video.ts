@@ -4,6 +4,8 @@
 //   npm run eval:video -- --turns 6                 fewer turns
 //   npm run eval:video -- --ways words,point        other ways, or only some
 //   npm run eval:video -- --case sabrina            only cases whose id contains "sabrina"
+//   npm run eval:video -- --saved 20                as a learner who saved only 20 of the words,
+//                                                   spread through the video; --saved 0 for none
 // The ways differ in what the partner is told beside the transcript:
 //   transcript  nothing more
 //   prepared    the next of a set of questions written ahead from the whole
@@ -22,7 +24,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { saveEntry, type Entry } from "../src/core/domain";
 import { managedModel, managedPartner } from "../src/core/managedAi";
-import { asksAbout, asksQuestion, clock, inVideoOrder, makeVideoConversation, nextPoint, transcriptForPartner, transcriptWithTimes, videoContextId, videoPoints, videoSchema, withPointPut, type VideoPoint } from "../src/core/videos";
+import { asksAbout, asksQuestion, clock, hintLines, inVideoOrder, readHint, makeVideoConversation, nextPoint, transcriptForPartner, transcriptWithTimes, videoContextId, videoPoints, videoSchema, withPointPut, type VideoPoint } from "../src/core/videos";
 import { executeLlm, llmRequestSchema } from "../server/llm";
 import { chatPromptVersion } from "../server/prompts";
 import { generate } from "../server/providers";
@@ -34,6 +36,7 @@ type Way = (typeof allWays)[number];
 const args = process.argv.slice(2);
 const turns = Math.min(18, Math.max(2, Number(option(args, "turns") ?? 10)));
 const only = option(args, "case");
+const savedLimit = option(args, "saved");
 const ways = (option(args, "ways")?.split(",") ?? ["transcript", "prepared"]) as Way[];
 if (ways.some((way) => !allWays.includes(way))) {
   console.error(`Ways: ${allWays.join(", ")}`);
@@ -63,7 +66,12 @@ function flagsFor(reply: string, hints: string, kind: Turn["kind"]) {
 async function discuss(testCase: VideoCase, way: Way, keys: ReturnType<typeof apiKeys>) {
   const video = videoSchema.parse({ ...testCase.video, id: testCase.video.youtubeId, createdAt: "2026-01-01T00:00:00.000Z" });
   let entries: Entry[] = [];
-  for (const word of testCase.saved)
+  // With --saved N, only N of the words, taken evenly from the order they were saved in.
+  const few = savedLimit === undefined ? testCase.saved : testCase.saved.filter((_, index, all) => {
+    const keep = Math.max(0, Math.min(all.length, Number(savedLimit)));
+    return keep > 0 && Math.floor((index * keep) / all.length) !== Math.floor(((index - 1) * keep) / all.length);
+  });
+  for (const word of few)
     entries = saveEntry(entries, { phrase: word.phrase, meaning: word.meaning, ...(word.example ? { example: { text: word.example.text, translation: word.example.translation ?? "" } } : {}), native: "en-US", target: video.language, conversationId: videoContextId(video.youtubeId) }).entries;
   // The learner's words in the order of the video, whatever order they were saved in.
   const ordered = inVideoOrder(entries, video).map((entry) => ({ phrase: entry.phrase.slice(0, 300), meaning: entry.meaning.slice(0, 300) }));
@@ -73,7 +81,7 @@ async function discuss(testCase: VideoCase, way: Way, keys: ReturnType<typeof ap
   const transcript = transcriptForPartner(video.lines);
   const about = { youtubeId: video.youtubeId, title: video.title.slice(0, 200), words: way === "words" ? ordered.slice(0, 150) : [], transcript };
   // Written ahead, in two requests: the questions, then the saved words for each.
-  let prepared: { question: string; translation: string; from: number; to: number; hints: string[]; nearby: string[] }[] = [];
+  let prepared: { question: string; translation: string; from: number; to: number; hints: string[]; nearby: string[]; suggestions: { phrase: string; meaning: string }[] }[] = [];
   if (way === "prepared") {
     const request = llmRequestSchema.parse({
       action: "videoQuestions", settings: { ...settings, ...managedModel("videoQuestions") },
@@ -120,7 +128,8 @@ async function discuss(testCase: VideoCase, way: Way, keys: ReturnType<typeof ap
       // A question written ahead brings the hints chosen for it.
       const put = !!question && (turn === 0 || offeredBefore || asksQuestion(reply, question.question, nextPrepared >= prepared.length));
       if (put) {
-        hints = question!.hints.map((phrase) => (meaningOf(phrase).trim() ? `${phrase} — ${meaningOf(phrase)}` : phrase)).join("\n");
+        // As the app shows them: the learner's own words, then suggestions if those are few.
+        hints = hintLines(question!.hints.map((phrase) => ({ phrase, meaning: meaningOf(phrase) })), question!.suggestions);
         nextPrepared++;
       }
       if ((way === "transcript" || way === "words") && ordered.length && /[?？]/.test(reply)) {
@@ -163,7 +172,8 @@ async function main() {
         const meaning = (phrase: string) => ordered.find((word) => word.phrase === phrase)?.meaning ?? "";
         const placed = new Set(prepared.flatMap((item) => item.nearby)).size;
         const shown = new Set(prepared.flatMap((item) => item.hints)).size;
-        const totals = `${prepared.length} questions. ${placed} of ${ordered.length} saved words fall under a question; ${shown} are shown as hints. ${prepared.filter((item) => !item.hints.length).length} questions have no hint.`;
+        const lines = prepared.map((item) => hintLines(item.hints.map((phrase) => ({ phrase, meaning: meaning(phrase) })), item.suggestions).split("\n").filter(Boolean).map(readHint));
+        const totals = `${prepared.length} questions, reaching ${clock(Math.max(...prepared.map((item) => item.to)))} of ${clock(testCase.video.lines.at(-1)?.start ?? 0)}. ${ordered.length} saved words, of which ${placed} fall under a question and ${shown} are shown. ${lines.filter((hints) => hints.some((hint) => hint.suggested)).length} questions are helped out with suggested words; ${lines.filter((hints) => !hints.length).length} have no hint at all.`;
         // Plain text, to be read or pasted as it is.
         const plain = [
           `${testCase.video.title}`,
@@ -172,8 +182,8 @@ async function main() {
           ...prepared.flatMap((item, index) => [
             `${index + 1}. [${clock(item.from)}–${clock(item.to)}] ${item.question}`,
             `   ${item.translation || "(no translation)"}`,
-            ...(item.hints.length ? ["   Hints:", ...item.hints.map((phrase) => `     - ${phrase}${meaning(phrase).trim() ? ` — ${meaning(phrase)}` : ""}`)] : ["   Hints: none"]),
-            ...(item.nearby.length > item.hints.length ? [`   Also saved here, not shown: ${item.nearby.filter((phrase) => !item.hints.includes(phrase)).join("; ")}`] : []),
+            ...(lines[index].length ? ["   Hints:", ...lines[index].map((hint) => `     - ${hint.phrase}${hint.meaning ? ` — ${hint.meaning}` : ""}${hint.suggested ? "   (suggested)" : ""}`)] : ["   Hints: none"]),
+            ...(item.suggestions.length ? [`   All suggestions written for it: ${item.suggestions.map((word) => word.phrase).join("; ")}`] : []),
             "",
           ]),
         ].join("\n");

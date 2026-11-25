@@ -401,8 +401,8 @@ test("a video's questions are written from its whole transcript, and take the wo
   const transport = (async (_url: string, options: any) => {
     sent.push(JSON.parse(options.body));
     const text = JSON.stringify({ questions: [
-      { question: "Что Сабрина уже делает сама?", translation: "What does Sabrina already do herself?", from: 0, to: 3 },
-      { question: "Что она любит?", translation: "What does she like?", from: 40, to: 49 },
+      { question: "Что Сабрина уже делает сама?", translation: "What does Sabrina already do herself?", from: 0, to: 3, suggestions: [{ phrase: "сама", meaning: "herself" }] },
+      { question: "Что она любит?", translation: "What does she like?", from: 40, to: 49, suggestions: [] },
     ] });
     return { ok: true, status: 200, headers: new Headers(), json: async () => ({ output_text: text, output: [{ content: [{ type: "output_text", text }] }], usage: {} }), text: async () => "" };
   }) as unknown as typeof fetch;
@@ -420,11 +420,11 @@ test("a video's questions are written from its whole transcript, and take the wo
   assert.equal(sent.length, 1);
   assert.deepEqual(JSON.parse(sent[0].input[0].content).saved, [0, 40, 200]);
   assert.ok(!JSON.stringify(sent[0].input).includes("gets dressed"));
-  assert.match(sent[0].instructions, /Write 6 listening-comprehension questions.+never ask about the learner's own life.+its "translation" into English, and "from" and "to"/s);
+  assert.match(sent[0].instructions, /Write 6 listening-comprehension questions.+never ask about the learner's own life.+its "translation" into English, "from" and "to".+"suggestions": two to four words/s);
   // Each question has all the words saved from its part.
   assert.deepEqual(result.videoQuestions, [
-    { question: "Что Сабрина уже делает сама?", translation: "What does Sabrina already do herself?", from: 0, to: 3, nearby: ["одевается"], hints: ["одевается"] },
-    { question: "Что она любит?", translation: "What does she like?", from: 40, to: 49, nearby: ["любимое место", "Её любимое место это площадка"], hints: ["любимое место", "Её любимое место это площадка"] },
+    { question: "Что Сабрина уже делает сама?", translation: "What does Sabrina already do herself?", from: 0, to: 3, suggestions: [{ phrase: "сама", meaning: "herself" }], nearby: ["одевается"], hints: ["одевается"] },
+    { question: "Что она любит?", translation: "What does she like?", from: 40, to: 49, suggestions: [], nearby: ["любимое место", "Её любимое место это площадка"], hints: ["любимое место", "Её любимое место это площадка"] },
   ]);
   // A word just outside a question's part goes to the nearest; one far from all goes nowhere.
   assert.deepEqual(wordsByQuestion([{ from: 10, to: 20 }, { from: 60, to: 70 }], [{ phrase: "а", at: 28 }, { phrase: "б", at: 50 }, { phrase: "в", at: 40 }, { phrase: "г" }]), [["а"], ["б"]]);
@@ -463,4 +463,19 @@ test("a video's discussion goes through its written questions in order, with hin
   entries = saveEntry(entries, { phrase: "каждое утро", meaning: "every morning", native: "en-US", target: "ru-RU", conversationId: id }).entries;
   assert.equal(hintsFor(first, chat, entries, video), "одевается — gets dressed\nкаждое утро — every morning");
   assert.equal(hintsFor(first, chat, entries, undefined), "");
+
+  // A learner who saved little is helped out with suggested words, up to three hints in all.
+  const { hintLines, lineWith, readHint, withHintSaved } = await import("../src/core/videos");
+  const suggestions = [{ phrase: "сама", meaning: "herself" }, { phrase: "одевается", meaning: "dresses" }, { phrase: "каждое утро", meaning: "every morning" }, { phrase: "уже", meaning: "already" }];
+  assert.equal(hintLines([], suggestions), "+ сама — herself\n+ одевается — dresses\n+ каждое утро — every morning");
+  // Their own words come first and all show; a suggestion they have already saved is left out.
+  assert.equal(hintLines([{ phrase: "одевается", meaning: "gets dressed" }], suggestions), "одевается — gets dressed\n+ сама — herself\n+ каждое утро — every morning");
+  const three = [{ phrase: "а", meaning: "1" }, { phrase: "б", meaning: "2" }, { phrase: "в", meaning: "" }, { phrase: "г", meaning: "4" }];
+  assert.equal(hintLines(three, suggestions), "а — 1\nб — 2\nв\nг — 4");
+  assert.deepEqual(readHint("+ каждое утро — every morning"), { suggested: true, phrase: "каждое утро", meaning: "every morning" });
+  assert.deepEqual(readHint("в"), { suggested: false, phrase: "в", meaning: "" });
+  // Tapped, a suggestion becomes one of theirs, and is saved with the line it comes from.
+  assert.equal(withHintSaved("одевается — gets dressed\n+ сама — herself", "сама"), "одевается — gets dressed\nсама — herself");
+  assert.equal(lineWith(video, "площадка", 38, 45)?.start, 40);
+  assert.equal(lineWith(video, "зоопарк"), undefined);
 });

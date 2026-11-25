@@ -557,14 +557,14 @@ export async function executeLlm(
     const saved = [...new Set(input.words.flatMap((word) => (word.at === undefined ? [] : [Math.round(word.at)])))].sort((a, b) => a - b);
     const written = await generate(
       input.settings,
-      [{ role: "user", text: JSON.stringify({ title: input.video.title, transcript: input.video.transcript, saved }) }],
+      [{ role: "user", text: JSON.stringify({ title: input.video.title, transcript: input.video.transcript, saved, ...(input.settings.level?.[input.settings.target] ? { level: input.settings.level[input.settings.target] } : {}) }) }],
       stepPrompt.videoQuestions(languageName(input.settings.native), target, count),
       keys, transport, observeUsage,
       modelOptions("videoQuestions", input.settings.model, undefined, { format: videoQuestionsSchemaFormat, deadlineMs }),
     );
-    let questions: { question: string; translation: string; from: number; to: number }[] = [];
+    let questions: { question: string; translation: string; from: number; to: number; suggestions: { phrase: string; meaning: string }[] }[] = [];
     try {
-      const parsed = JSON.parse(written.trim()) as { questions?: { question?: unknown; translation?: unknown; from?: unknown; to?: unknown }[] };
+      const parsed = JSON.parse(written.trim()) as { questions?: { question?: unknown; translation?: unknown; from?: unknown; to?: unknown; suggestions?: unknown }[] };
       if (Array.isArray(parsed.questions))
         questions = parsed.questions
           .filter((item) => typeof item?.question === "string" && !!item.question.trim())
@@ -573,6 +573,10 @@ export async function executeLlm(
             translation: typeof item.translation === "string" ? item.translation.trim().slice(0, 600) : "",
             from: Number(item.from) || 0,
             to: Math.max(Number(item.to) || 0, Number(item.from) || 0),
+            suggestions: (Array.isArray(item.suggestions) ? item.suggestions : [])
+              .filter((word): word is { phrase: string; meaning: string } => typeof word?.phrase === "string" && !!word.phrase.trim() && typeof word?.meaning === "string")
+              .map((word) => ({ phrase: word.phrase.trim().slice(0, 300), meaning: word.meaning.trim().slice(0, 300) }))
+              .slice(0, 4),
           }))
           .slice(0, 30);
     } catch {}
