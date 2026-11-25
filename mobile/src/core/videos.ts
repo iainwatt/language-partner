@@ -207,14 +207,13 @@ export function wordsByQuestion(questions: { from: number; to: number }[], words
   }
   return found;
 }
-// The hints shown under a question: at most five. Where one saved phrase sits
-// inside another, the shorter is shown; a whole clause is nearly the answer.
-export function shownHints(phrases: string[], most = 5): string[] {
-  const plain = (text: string) => ` ${text.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
-  return phrases
-    .filter((phrase) => !phrases.some((other) => other !== phrase && plain(other) !== plain(phrase) && plain(phrase).includes(plain(other))))
-    .filter((phrase, index, kept) => kept.findIndex((other) => plain(other) === plain(phrase)) === index)
-    .slice(0, most);
+// The hints shown under a question: every word saved from its part of the
+// video, in the order they come. The same phrase saved twice is shown once.
+// (They were once cut to five, with the longer of two overlapping phrases
+// left out; that hid words the learner wanted to see.)
+export function shownHints(phrases: string[]): string[] {
+  const plain = (text: string) => text.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  return phrases.filter((phrase, index) => phrases.findIndex((other) => plain(other) === plain(phrase)) === index);
 }
 
 // A video's questions as they are now written: comprehension questions on the
@@ -253,7 +252,7 @@ export function hintsFor(question: VideoQuestion, conversation: Conversation, en
       return meaning ? `${phrase.trim()} — ${meaning}` : phrase.trim();
     })
     .join("\n")
-    .slice(0, 2000);
+    .slice(0, 4000);
 }
 
 // The transcript with each line's time in seconds before it, for writing

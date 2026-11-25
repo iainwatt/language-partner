@@ -54,7 +54,7 @@ export const messageSchema = z.object({
   meant: z.string().max(2000).optional(),
   // On a partner's message: one or two of the learner's saved words that would
   // suit an answer to it, shown as a prompt beneath. Never spoken.
-  hints: z.string().max(600).optional(),
+  hints: z.string().max(4000).optional(),
   // On a partner's message: the same thing in the learner's own language, made
   // by a step of its own after the reply. Shown beneath; never spoken.
   translation: z.string().max(8000).optional(),

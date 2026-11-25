@@ -163,7 +163,7 @@ async function main() {
         const meaning = (phrase: string) => ordered.find((word) => word.phrase === phrase)?.meaning ?? "";
         const placed = new Set(prepared.flatMap((item) => item.nearby)).size;
         const shown = new Set(prepared.flatMap((item) => item.hints)).size;
-        const totals = `${prepared.length} questions. ${placed} of ${ordered.length} saved words fall under a question; ${shown} are shown as hints (at most five to a question, the shorter of two overlapping phrases). ${prepared.filter((item) => !item.hints.length).length} questions have no hint.`;
+        const totals = `${prepared.length} questions. ${placed} of ${ordered.length} saved words fall under a question; ${shown} are shown as hints. ${prepared.filter((item) => !item.hints.length).length} questions have no hint.`;
         // Plain text, to be read or pasted as it is.
         const plain = [
           `${testCase.video.title}`,

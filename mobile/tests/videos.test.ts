@@ -421,14 +421,15 @@ test("a video's questions are written from its whole transcript, and take the wo
   assert.deepEqual(JSON.parse(sent[0].input[0].content).saved, [0, 40, 200]);
   assert.ok(!JSON.stringify(sent[0].input).includes("gets dressed"));
   assert.match(sent[0].instructions, /Write 6 listening-comprehension questions.+never ask about the learner's own life.+its "translation" into English, and "from" and "to"/s);
-  // Each question has the words saved from its part; the shorter of two overlapping phrases is shown.
+  // Each question has all the words saved from its part.
   assert.deepEqual(result.videoQuestions, [
     { question: "Что Сабрина уже делает сама?", translation: "What does Sabrina already do herself?", from: 0, to: 3, nearby: ["одевается"], hints: ["одевается"] },
-    { question: "Что она любит?", translation: "What does she like?", from: 40, to: 49, nearby: ["любимое место", "Её любимое место это площадка"], hints: ["любимое место"] },
+    { question: "Что она любит?", translation: "What does she like?", from: 40, to: 49, nearby: ["любимое место", "Её любимое место это площадка"], hints: ["любимое место", "Её любимое место это площадка"] },
   ]);
   // A word just outside a question's part goes to the nearest; one far from all goes nowhere.
   assert.deepEqual(wordsByQuestion([{ from: 10, to: 20 }, { from: 60, to: 70 }], [{ phrase: "а", at: 28 }, { phrase: "б", at: 50 }, { phrase: "в", at: 40 }, { phrase: "г" }]), [["а"], ["б"]]);
-  assert.deepEqual(shownHints(["а1", "а2", "а3", "а4", "а5", "а6"]), ["а1", "а2", "а3", "а4", "а5"]);
+  // All of them are shown; only the same phrase saved twice is shown once.
+  assert.deepEqual(shownHints(["а1", "а2", "а3", "а4", "а5", "а6", "А1."]), ["а1", "а2", "а3", "а4", "а5", "а6"]);
   // In the discussion the partner is given the next of them to ask.
   const told = chatInstruction({ action: "generate", settings, messages: [{ id: "a", role: "assistant", text: "Привет!", final: true, createdAt: "" }], video: { youtubeId: "pyqW-FJwKDE", title: "Sabrina", words: [] }, videoQuestion: "Что она любит?" } as any);
   assert.match(told, /come back to the video\. The next question to ask: "Что она любит\?"$/);
