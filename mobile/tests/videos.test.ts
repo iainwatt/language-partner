@@ -433,3 +433,33 @@ test("a video's questions are written from its whole transcript, and take the wo
   const told = chatInstruction({ action: "generate", settings, messages: [{ id: "a", role: "assistant", text: "Привет!", final: true, createdAt: "" }], video: { youtubeId: "pyqW-FJwKDE", title: "Sabrina", words: [] }, videoQuestion: "Что она любит?" } as any);
   assert.match(told, /come back to the video\. The next question to ask: "Что она любит\?"$/);
 });
+
+test("a video's discussion goes through its written questions in order, with hints from the words saved there", async () => {
+  const { hintsFor, makeVideoConversation, nextVideoQuestion, videoContextId, videoQuestionsOf, withQuestionPut } = await import("../src/core/videos");
+  const { saveEntry } = await import("../src/core/domain");
+  const video = videoSchema.parse({
+    id: "pyqW-FJwKDE", youtubeId: "pyqW-FJwKDE", title: "Sabrina", language: "ru-RU", createdAt: "2026-11-19T00:00:00.000Z",
+    lines: [{ start: 0, text: "Она уже одевается сама каждое утро." }, { start: 40, text: "Её любимое место это детская площадка." }],
+  });
+  const id = videoContextId(video.youtubeId);
+  let entries = saveEntry([], { phrase: "любимое место", meaning: "favourite place", native: "en-US", target: "ru-RU", conversationId: id }).entries;
+  entries = saveEntry(entries, { phrase: "одевается", meaning: "gets dressed", native: "en-US", target: "ru-RU", conversationId: id }).entries;
+  const written = (question: string, from: number, to: number) => ({ phrase: "", meaning: "", question, translation: "", from, to, at: from });
+  // A question kept from the earlier way, with no part of the video, is passed over.
+  const old = { phrase: "одевается", meaning: "gets dressed", question: "Что твой ребёнок уже делает сам?" };
+  let chat = { ...makeVideoConversation(video, "en-US"), questions: [written("Что она любит?", 40, 45), old, written("Что Сабрина делает сама?", 0, 5)] };
+  assert.equal(videoQuestionsOf(chat).length, 2);
+  // In the order of the video, then round again.
+  const first = nextVideoQuestion(chat)!;
+  assert.deepEqual([first.question, first.again], ["Что Сабрина делает сама?", false]);
+  chat = withQuestionPut(chat, first) as typeof chat;
+  assert.equal(nextVideoQuestion(chat)!.question, "Что она любит?");
+  chat = withQuestionPut(chat, nextVideoQuestion(chat)!) as typeof chat;
+  assert.deepEqual([nextVideoQuestion(chat)!.question, nextVideoQuestion(chat)!.again], ["Что Сабрина делает сама?", true]);
+  assert.equal(nextVideoQuestion(makeVideoConversation(video, "en-US")), undefined);
+  // The hints are the words saved from that part, as they stand now.
+  assert.equal(hintsFor(first, chat, entries, video), "одевается — gets dressed");
+  entries = saveEntry(entries, { phrase: "каждое утро", meaning: "every morning", native: "en-US", target: "ru-RU", conversationId: id }).entries;
+  assert.equal(hintsFor(first, chat, entries, video), "одевается — gets dressed\nкаждое утро — every morning");
+  assert.equal(hintsFor(first, chat, entries, undefined), "");
+});

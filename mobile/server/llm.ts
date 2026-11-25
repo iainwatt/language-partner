@@ -14,7 +14,8 @@ import {
 } from "../src/core/domain";
 import { generate, type GenerateOptions, type ProviderKeys, type ObserveUsage } from "./providers";
 import { practiceContextSchema } from "../src/core/practiceContext";
-import { transcriptLimit, videoPracticeSchema } from "../src/core/videos";
+import { shownHints, transcriptLimit, videoPracticeSchema, wordsByQuestion } from "../src/core/videos";
+export { shownHints, wordsByQuestion };
 import { grammarPracticeSchema } from "../src/core/grammar";
 import {
   annotatePrompt,
@@ -428,31 +429,6 @@ function parseQuestions(answer: string, items: { phrase: string }[]): string[] |
       return legacy.map((question) => (typeof question === "string" ? question.trim().slice(0, 600) : ""));
   } catch {}
   return undefined;
-}
-
-// The words saved from the part of the video each question is about: a saved
-// word came from one line, so it belongs to the question whose answer is
-// there. A word just outside every question's part goes to the nearest one,
-// if that is within a quarter of a minute.
-export function wordsByQuestion(questions: { from: number; to: number }[], words: { phrase: string; at?: number }[]): string[][] {
-  const found: string[][] = questions.map(() => []);
-  for (const word of words) {
-    if (word.at === undefined) continue;
-    const at = Math.round(word.at);
-    const gap = (item: { from: number; to: number }) => (at < item.from ? item.from - at : at > item.to ? at - item.to : 0);
-    const nearest = questions.reduce((best, item, index) => (gap(item) < gap(questions[best]) ? index : best), 0);
-    if (questions.length && gap(questions[nearest]) <= 15 && !found[nearest].includes(word.phrase)) found[nearest].push(word.phrase);
-  }
-  return found;
-}
-// The hints shown under a question: at most five. Where one saved phrase sits
-// inside another, the shorter is shown; a whole clause is nearly the answer.
-export function shownHints(phrases: string[], most = 5): string[] {
-  const plain = (text: string) => ` ${text.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
-  return phrases
-    .filter((phrase) => !phrases.some((other) => other !== phrase && plain(other) !== plain(phrase) && plain(phrase).includes(plain(other))))
-    .filter((phrase, index, kept) => kept.findIndex((other) => plain(other) === plain(phrase)) === index)
-    .slice(0, most);
 }
 
 function parseMeanings(answer: string, phrases: string[]): string[] | undefined {

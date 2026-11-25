@@ -122,6 +122,12 @@ export const conversationSchema = z.object({
     question: z.string().max(600),
     // What the video says there, which the answer is checked against.
     sentence: z.string().max(600).optional(),
+    // A comprehension question on the whole video: its translation, and the
+    // part of the video its answer is in, in seconds. The words saved from
+    // that part are its hints.
+    translation: z.string().max(600).optional(),
+    from: z.number().min(0).optional(),
+    to: z.number().min(0).optional(),
     at: z.number().min(0).optional(),
     times: z.number().int().min(0).optional(),
   })).max(400).optional(),

@@ -120,7 +120,7 @@ async function discuss(testCase: VideoCase, way: Way, keys: ReturnType<typeof ap
       // A question written ahead brings the hints chosen for it.
       const put = !!question && (turn === 0 || offeredBefore || asksQuestion(reply, question.question, nextPrepared >= prepared.length));
       if (put) {
-        hints = question!.hints.map((phrase) => `${phrase} — ${meaningOf(phrase)}`).join("\n");
+        hints = question!.hints.map((phrase) => (meaningOf(phrase).trim() ? `${phrase} — ${meaningOf(phrase)}` : phrase)).join("\n");
         nextPrepared++;
       }
       if ((way === "transcript" || way === "words") && ordered.length && /[?？]/.test(reply)) {
@@ -172,7 +172,7 @@ async function main() {
           ...prepared.flatMap((item, index) => [
             `${index + 1}. [${clock(item.from)}–${clock(item.to)}] ${item.question}`,
             `   ${item.translation || "(no translation)"}`,
-            ...(item.hints.length ? ["   Hints:", ...item.hints.map((phrase) => `     - ${phrase} — ${meaning(phrase)}`)] : ["   Hints: none"]),
+            ...(item.hints.length ? ["   Hints:", ...item.hints.map((phrase) => `     - ${phrase}${meaning(phrase).trim() ? ` — ${meaning(phrase)}` : ""}`)] : ["   Hints: none"]),
             ...(item.nearby.length > item.hints.length ? [`   Also saved here, not shown: ${item.nearby.filter((phrase) => !item.hints.includes(phrase)).join("; ")}`] : []),
             "",
           ]),

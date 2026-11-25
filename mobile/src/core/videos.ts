@@ -192,6 +192,70 @@ export function videoPractice(conversation: Conversation, entries: Entry[]): Vid
 export const transcriptForPartner = (lines: VideoLine[]) =>
   lines.map((line) => line.text.replace(/\s+/g, " ").trim()).join(" ").slice(0, transcriptLimit);
 
+// The words saved from the part of the video each question is about: a saved
+// word came from one line, so it belongs to the question whose answer is
+// there. A word just outside every question's part goes to the nearest one,
+// if that is within a quarter of a minute.
+export function wordsByQuestion(questions: { from: number; to: number }[], words: { phrase: string; at?: number }[]): string[][] {
+  const found: string[][] = questions.map(() => []);
+  for (const word of words) {
+    if (word.at === undefined) continue;
+    const at = Math.round(word.at);
+    const gap = (item: { from: number; to: number }) => (at < item.from ? item.from - at : at > item.to ? at - item.to : 0);
+    const nearest = questions.reduce((best, item, index) => (gap(item) < gap(questions[best]) ? index : best), 0);
+    if (questions.length && gap(questions[nearest]) <= 15 && !found[nearest].includes(word.phrase)) found[nearest].push(word.phrase);
+  }
+  return found;
+}
+// The hints shown under a question: at most five. Where one saved phrase sits
+// inside another, the shorter is shown; a whole clause is nearly the answer.
+export function shownHints(phrases: string[], most = 5): string[] {
+  const plain = (text: string) => ` ${text.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  return phrases
+    .filter((phrase) => !phrases.some((other) => other !== phrase && plain(other) !== plain(phrase) && plain(phrase).includes(plain(other))))
+    .filter((phrase, index, kept) => kept.findIndex((other) => plain(other) === plain(phrase)) === index)
+    .slice(0, most);
+}
+
+// A video's questions as they are now written: comprehension questions on the
+// whole video, each knowing which part of the video it is about. Questions
+// kept from earlier ways of doing this have no such part, and are passed over.
+export type VideoQuestion = PreparedQuestion & { from: number; to: number };
+export const videoQuestionsOf = (conversation: Conversation): VideoQuestion[] =>
+  (conversation.questions ?? []).filter((item): item is VideoQuestion => item.from !== undefined && item.to !== undefined);
+// The next to ask: the one put least often, and among those the earliest in
+// the video. So they are gone through in order, and then again from the start.
+export function nextVideoQuestion(conversation: Conversation): (VideoQuestion & { again: boolean }) | undefined {
+  const next = [...videoQuestionsOf(conversation)].sort((a, b) => (a.times ?? 0) - (b.times ?? 0) || a.from - b.from)[0];
+  return next && { ...next, again: (next.times ?? 0) > 0 };
+}
+export const withQuestionPut = (conversation: Conversation, question: { question: string }): Conversation => ({
+  ...conversation,
+  questions: conversation.questions?.map((item) => (item.question === question.question ? { ...item, times: (item.times ?? 0) + 1 } : item)),
+});
+// The learner's saved words for a video, each with where in it they come.
+export function videoWords(conversation: Conversation, entries: Entry[], video?: Video) {
+  // Words from one line come in the order they stand in it.
+  const within = (word: { phrase: string; sentence: string }) => Math.max(0, word.sentence.toLowerCase().indexOf(word.phrase.toLowerCase()));
+  return wordsNeedingQuestions({ ...conversation, questions: [] }, entries, video)
+    .sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || within(a) - within(b));
+}
+// The hints under a question, one to a line as "word — meaning": the words
+// saved from its part of the video, as they stand now. A word saved after the
+// questions were written is found the same way.
+export function hintsFor(question: VideoQuestion, conversation: Conversation, entries: Entry[], video?: Video): string {
+  const words = videoWords(conversation, entries, video);
+  const all = videoQuestionsOf(conversation);
+  const mine = wordsByQuestion(all, words)[all.findIndex((item) => item.question === question.question)] ?? [];
+  return shownHints(mine)
+    .map((phrase) => {
+      const meaning = words.find((word) => word.phrase === phrase)?.meaning.trim();
+      return meaning ? `${phrase.trim()} — ${meaning}` : phrase.trim();
+    })
+    .join("\n")
+    .slice(0, 2000);
+}
+
 // The transcript with each line's time in seconds before it, for writing
 // questions: a question can then say which part of the video it is about, and
 // the words saved from that part are its hints.
