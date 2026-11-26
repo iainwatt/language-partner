@@ -200,7 +200,7 @@ export const stressSchemaFormat: JsonSchemaFormat = {
 };
 
 export const videoQuestionsSchemaFormat: JsonSchemaFormat = {
-  name: "video_comprehension_questions",
+  name: "video_questions_with_hints",
   schema: {
     type: "object",
     properties: {
@@ -211,9 +211,7 @@ export const videoQuestionsSchemaFormat: JsonSchemaFormat = {
           properties: {
             question: { type: "string" },
             translation: { type: "string" },
-            from: { type: "integer" },
-            to: { type: "integer" },
-            suggestions: {
+            hints: {
               type: "array",
               items: {
                 type: "object",
@@ -223,12 +221,23 @@ export const videoQuestionsSchemaFormat: JsonSchemaFormat = {
               },
             },
           },
-          required: ["question", "translation", "from", "to", "suggestions"],
+          required: ["question", "translation", "hints"],
           additionalProperties: false,
         },
       },
     },
     required: ["questions"],
     additionalProperties: false,
+  },
+};
+
+// A chat reply in a video's discussion also says which of the prepared
+// questions it asked, so the app can show that question's hints under it.
+export const videoChatSchemaFormat: JsonSchemaFormat = {
+  name: "video_chat_reply",
+  schema: {
+    ...chatSchemaFormat.schema,
+    properties: { ...(chatSchemaFormat.schema as { properties: object }).properties, question: { type: ["integer", "null"] } },
+    required: [...(chatSchemaFormat.schema as { required: string[] }).required, "question"],
   },
 };

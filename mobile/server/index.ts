@@ -22,7 +22,7 @@ import { beginUsage, finishUsage, usageOverview } from "./usage";
 import { error as logError } from "firebase-functions/logger";
 import { ProviderRequestError } from "./providerErrors";
 import { mistakeDocuments } from "./mistakes";
-import { transcriptForPartner, transcriptWithTimes, videoSchema } from "../src/core/videos";
+import { transcriptForPartner, transcriptWithHighlights, videoSchema } from "../src/core/videos";
 import { updateConversationAccess } from "./conversationAccess";
 import { z } from "zod";
 export { refreshSubscription, revenuecatWebhook } from "./subscriptions";
@@ -178,7 +178,7 @@ export const llm = onCall(
             const found = await getFirestore().doc(path).get();
             const stored = videoSchema.safeParse({ ...found.data(), id: found.id });
             if (stored.success && stored.data.lines.length)
-              return { transcript: input.action === "videoQuestions" ? transcriptWithTimes(stored.data.lines) : transcriptForPartner(stored.data.lines) };
+              return { transcript: input.action === "videoQuestions" ? transcriptWithHighlights(stored.data.lines, input.words.map((word) => word.phrase)) : transcriptForPartner(stored.data.lines) };
           }
           return {};
         };

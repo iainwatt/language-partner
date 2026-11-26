@@ -29,6 +29,8 @@ export type SplitReply = {
   speaker?: "male" | "female";
   // Saved words offered for the learner's next answer, one to a line.
   hints?: string;
+  // In a video's discussion: the number of the prepared question this reply asked.
+  question?: number;
   // Where the corrections section sat in the reply, for the eval to report.
   position: "none" | "first" | "middle" | "last";
 };
@@ -165,12 +167,14 @@ export function parseChatReply(raw: string): SplitReply {
           ? data.meant.replace(/\s+/g, " ").trim().slice(0, 2000)
           : undefined;
         const speaker = data.speaker === "male" || data.speaker === "female" ? data.speaker : undefined;
+        const question = Number.isInteger(data.question) && data.question > 0 ? (data.question as number) : undefined;
         return {
           text: data.reply.trim(),
           shown,
           ...(natural ? { natural } : {}),
           ...(meant ? { meant } : {}),
           ...(speaker ? { speaker } : {}),
+          ...(question ? { question } : {}),
           corrections,
           position: shown ? "last" : "none",
         };
