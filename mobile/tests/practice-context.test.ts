@@ -230,3 +230,16 @@ test("practice uses native-language recall prompts and summaries use the learner
   );
   assert.match(payloads[1].input[0].content, /We discussed teamwork/);
 });
+
+test("saved conversations are listed by when they were last used, newest first", async () => {
+  const { byRecentUse } = await import("../src/core/practiceContext");
+  const saved = (id: string, updatedAt: string) => ({ id, updatedAt }) as any;
+  const list = [saved("old", "2026-11-01T10:00:00.000Z"), saved("edited", "2026-11-10T10:00:00.000Z"), saved("talked", "2026-11-02T10:00:00.000Z"), saved("word", "2026-11-03T10:00:00.000Z")];
+  const chats = [
+    { id: "talked", messages: [{ createdAt: "2026-11-05T10:00:00.000Z" }, { createdAt: "2026-11-20T10:00:00.000Z" }] },
+    { id: "again", practiceOf: "old", messages: [] },
+    { id: "elsewhere", messages: [{ createdAt: "2026-11-25T10:00:00.000Z" }] },
+  ] as any;
+  const entries = [{ conversationIds: ["word"], createdAt: "2026-11-15T10:00:00.000Z" }] as any;
+  assert.deepEqual(byRecentUse(list, chats, entries).map((item) => item.id), ["talked", "word", "edited", "old"]);
+});

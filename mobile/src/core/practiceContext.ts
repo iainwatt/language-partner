@@ -13,6 +13,18 @@ export const contextId = (conversation: Conversation) =>
   conversation.practiceOf ?? conversation.id;
 export const contextEntries = (entries: Entry[], id: string) =>
   entries.filter((entry) => entry.conversationIds.includes(id));
+// Saved conversations with the one used most recently first. Used means
+// talked in, a word saved to it, or the conversation itself changed, whichever
+// came last: the date on the saved conversation alone only moves when it is edited.
+export function byRecentUse(saved: SavedConversation[], conversations: Conversation[], entries: Entry[]): SavedConversation[] {
+  const last = new Map(saved.map((context) => [context.id, context.updatedAt]));
+  const seen = (id: string, at?: string) => {
+    if (at && last.has(id) && at > last.get(id)!) last.set(id, at);
+  };
+  for (const chat of conversations) seen(contextId(chat), chat.messages.at(-1)?.createdAt);
+  for (const entry of entries) for (const id of entry.conversationIds) seen(id, entry.createdAt);
+  return [...saved].sort((a, b) => last.get(b.id)!.localeCompare(last.get(a.id)!));
+}
 
 export function saveConversationContext(
   conversation: Conversation,
