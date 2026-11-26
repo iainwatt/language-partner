@@ -13,11 +13,16 @@ on:
       - mobile/evals/**
   workflow_dispatch:
     inputs:
+      suite:
+        description: Which eval to run
+        type: choice
+        options: [chat, video]
+        default: chat
       versions:
-        description: Prompt versions to compare, e.g. "v5 v7". Empty means the one the app uses.
+        description: Chat only. Prompt versions to compare, e.g. "v5 v7". Empty means the one the app uses.
         required: false
       repeats:
-        description: Runs per case
+        description: Chat only. Runs per case
         default: "3"
 jobs:
   evals:
@@ -39,8 +44,13 @@ jobs:
           LLM_API_KEYS: ${{ secrets.LLM_API_KEYS }}
           VERSIONS: ${{ inputs.versions }}
           REPEATS: ${{ inputs.repeats || '2' }}
+          SUITE: ${{ inputs.suite || 'chat' }}
         run: |
           rm -f evals/results/*   # earlier reports are in the repository; keep only this run's
+          if [ "$SUITE" = "video" ]; then
+            npm run eval:video
+            exit 0
+          fi
           if [ -z "$VERSIONS" ]; then
             VERSIONS=$(node --import tsx -e "import('./server/prompts/index.ts').then((m) => console.log(m.chatPromptVersion))")
           fi

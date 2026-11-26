@@ -53,11 +53,13 @@
     "eval": "node --import tsx evals/run.ts",
     "eval:script": "node --import tsx evals/run-script.ts",
     "eval:review": "node --import tsx evals/run-review.ts",
+    "eval:video": "node --import tsx evals/run-video.ts",
     "build:functions": "esbuild server/index.ts --bundle --platform=node --target=node22 --format=cjs --outfile=functions/lib/index.js --external:firebase-admin/* --external:firebase-functions/*",
     "seed:grammar": "tsx scripts/seed-grammar.ts",
     "add:video": "tsx scripts/add-video.ts",
     "remove:video": "tsx scripts/remove-video.ts",
     "make:admin": "tsx scripts/make-admin.ts",
+    "export:video-words": "tsx scripts/export-video-words.ts",
     "emulators": "npm run build:functions && firebase emulators:start --project demo-language-partner",
     "test:firebase": "npm run build:functions && firebase emulators:exec --project demo-language-partner --only auth,firestore,functions \"node --import tsx --test tests/firebase.integration.ts\"",
     "start:local": "node scripts/start-local.mjs"

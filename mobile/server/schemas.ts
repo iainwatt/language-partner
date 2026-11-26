@@ -198,3 +198,37 @@ export const stressSchemaFormat: JsonSchemaFormat = {
     additionalProperties: false,
   },
 };
+
+export const videoQuestionsSchemaFormat: JsonSchemaFormat = {
+  name: "video_comprehension_questions",
+  schema: {
+    type: "object",
+    properties: {
+      questions: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            question: { type: "string" },
+            translation: { type: "string" },
+            from: { type: "integer" },
+            to: { type: "integer" },
+            suggestions: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { phrase: { type: "string" }, meaning: { type: "string" } },
+                required: ["phrase", "meaning"],
+                additionalProperties: false,
+              },
+            },
+          },
+          required: ["question", "translation", "from", "to", "suggestions"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["questions"],
+    additionalProperties: false,
+  },
+};

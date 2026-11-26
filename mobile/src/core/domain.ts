@@ -54,7 +54,7 @@ export const messageSchema = z.object({
   meant: z.string().max(2000).optional(),
   // On a partner's message: one or two of the learner's saved words that would
   // suit an answer to it, shown as a prompt beneath. Never spoken.
-  hints: z.string().max(600).optional(),
+  hints: z.string().max(4000).optional(),
   // On a partner's message: the same thing in the learner's own language, made
   // by a step of its own after the reply. Shown beneath; never spoken.
   translation: z.string().max(8000).optional(),
@@ -112,13 +112,25 @@ export const conversationSchema = z.object({
   // The one discussion of a "Watch and repeat" video. Its words are those saved from the video.
   video: z.object({ youtubeId: z.string().regex(/^[A-Za-z0-9_-]{6,20}$/), title: z.string().max(200) }).optional(),
   // For a video's discussion: questions prepared from the sentences its saved
-  // words came from, one for each word. `at` is where in the video the word
+  // words came from, one for each word, and from other lines of the video when
+  // few words were saved; those have an empty phrase. `at` is where in the video the word
   // comes, in seconds, so they can be asked in the order of the video; `times`
   // is how often the partner has put the question.
   questions: z.array(z.object({
     phrase: z.string().max(300),
     meaning: z.string().max(300),
     question: z.string().max(600),
+    // What the video says there, which the answer is checked against.
+    sentence: z.string().max(600).optional(),
+    // A comprehension question on the whole video: its translation, and the
+    // part of the video its answer is in, in seconds. The words saved from
+    // that part are its hints.
+    translation: z.string().max(600).optional(),
+    from: z.number().min(0).optional(),
+    to: z.number().min(0).optional(),
+    // Words from that part suggested for the answer, shown when the learner
+    // has saved few of their own there.
+    suggestions: z.array(z.object({ phrase: z.string().max(300), meaning: z.string().max(300) })).max(4).optional(),
     at: z.number().min(0).optional(),
     times: z.number().int().min(0).optional(),
   })).max(400).optional(),

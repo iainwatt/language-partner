@@ -63,9 +63,8 @@ export async function replyWithCorrections(
   askSpeaker = false,
   // The words saved in this conversation, so the partner knows them.
   lexicon?: { phrase: string; meaning: string }[],
-  // In a video's discussion: a prepared question the partner may ask next.
-  suggestedQuestion?: string,
-  suggestedAgain = false,
+  // In a video's discussion: the question written for it that comes next.
+  videoQuestion?: string,
 ): Promise<{ text: string; corrections?: string; meant?: string; speaker?: "male" | "female" }> {
   if (settings.mode === "demo" && video) return { text: "Sign in to talk about this video with your partner." };
   if (settings.mode === "demo") return { text: await demoOrRoleplay(messages, settings, grammar, roleplay) };
@@ -77,7 +76,7 @@ export async function replyWithCorrections(
     ...(learnerName && !settings.speaker ? { learnerName: learnerName.slice(0, 60) } : {}),
     askSpeaker: askSpeaker && !settings.speaker,
     ...(lexicon?.length && !video && !practice && !grammar && !roleplay ? { lexicon: scriptWords(lexicon, 60) } : {}),
-    ...(suggestedQuestion ? { suggestedQuestion: suggestedQuestion.slice(0, 600), ...(suggestedAgain ? { suggestedAgain: true } : {}) } : {}),
+    ...(video && videoQuestion?.trim() ? { videoQuestion: videoQuestion.trim().slice(0, 600) } : {}),
     ...(practice ? { practice } : {}),
     ...(grammar ? { grammar } : {}),
     ...(roleplay ? { roleplay } : {}),
@@ -92,19 +91,23 @@ export async function partnerHints(question: string, words: { phrase: string; me
   if (settings.mode !== "api" || !words.length) return "";
   return (await call<{ hints?: string }>({ action: "hints", settings, question: question.slice(0, 4000), words: scriptWords(words, 60) })).hints ?? "";
 }
-// Questions for a video's discussion, one for each saved word, each made from
-// the sentence the word came from. Written once and kept with the discussion.
-// Which video they are for is sent along, so that the questions suit the kind
-// of video it is: a film scene, people talking about their lives, a documentary.
+// Comprehension questions on a whole video, written once for its discussion.
+// The server reads the transcript itself; the words are sent only for where
+// in the video they were saved, so that those parts are asked about.
 export async function videoQuestions(
-  items: { phrase: string; meaning: string; sentence: string }[],
   settings: Settings,
   video: { youtubeId: string; title: string },
-): Promise<string[]> {
-  if (settings.mode !== "api" || !items.length) return [];
-  return (await call<{ questions: string[] }>({
-    action: "questions", settings, items: items.slice(0, 30), video: { youtubeId: video.youtubeId, title: video.title.slice(0, 200) },
-  }, writerTimeout)).questions ?? [];
+  words: { phrase: string; meaning: string; sentence: string; at?: number }[],
+  // Questions already asked, when a new set is wanted.
+  asked: string[] = [],
+): Promise<{ question: string; translation: string; from: number; to: number; suggestions?: { phrase: string; meaning: string }[] }[]> {
+  if (settings.mode !== "api") return [];
+  return (await call<{ videoQuestions?: { question: string; translation: string; from: number; to: number; suggestions?: { phrase: string; meaning: string }[] }[] }>({
+    action: "videoQuestions", settings,
+    video: { youtubeId: video.youtubeId, title: video.title.slice(0, 200) },
+    words: words.slice(0, 150).map((word) => ({ phrase: word.phrase.slice(0, 300), meaning: word.meaning.slice(0, 300), sentence: word.sentence.slice(0, 600), ...(word.at === undefined ? {} : { at: word.at }) })),
+    ...(asked.length ? { asked: asked.slice(-60).map((question) => question.slice(0, 600)) } : {}),
+  }, writerTimeout)).videoQuestions ?? [];
 }
 function finished(result: { text: string; corrections?: string; meant?: string; speaker?: "male" | "female" }) {
   // The app shows plain text, so emphasis markers a model adds anyway are dropped.

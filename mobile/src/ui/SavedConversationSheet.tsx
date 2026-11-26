@@ -14,6 +14,7 @@ import {
   type SavedConversation,
 } from "../core/domain";
 import { contextEntries } from "../core/practiceContext";
+import { inVideoOrder, type Video } from "../core/videos";
 import { audio } from "../services/nativeAudio";
 import { Button, c, Field, Label, s, Sheet } from "./components";
 import { EntryExample } from "./EntryExample";
@@ -22,6 +23,7 @@ import { ScriptCard, type OutlineChange, type ScriptLookup } from "./ScriptView"
 export function SavedConversationSheet({
   context,
   entries,
+  video,
   isNew,
   summaryLanguage,
   canSummarize,
@@ -45,6 +47,8 @@ export function SavedConversationSheet({
 }: {
   context: SavedConversation;
   entries: Entry[];
+  // For a video's saved conversation: the video, for the order of its words.
+  video?: Video;
   isNew: boolean;
   summaryLanguage: string;
   canSummarize: boolean;
@@ -73,7 +77,8 @@ export function SavedConversationSheet({
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState("");
-  const words = contextEntries(entries, context.id);
+  // A video's words are listed in the order they come in it.
+  const words = inVideoOrder(contextEntries(entries, context.id), video);
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setIssue("");
