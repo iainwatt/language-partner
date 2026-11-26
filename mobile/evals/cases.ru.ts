@@ -60,6 +60,23 @@ export const russianCases: EvalCase[] = [
     slips: ["на питок"],
   },
   {
+    id: "slip-sounds-like",
+    kind: "slip",
+    about: "'год' is recognised as 'код'. It must be read as 'год' and answered, not queried. From a real conversation.",
+    history: [hello],
+    turn: "я хочу рассказать о сыне ему один код",
+    slips: ["код"],
+    understood: ["год", "года", "годик", "годовалый", "year", "one"],
+  },
+  {
+    id: "error-age-dative",
+    kind: "error",
+    about: "Age takes the dative: 'ему один год', not 'его'. From a real conversation, where it drew 'один год → один год'.",
+    history: [hello, { role: "user", text: "Я хочу рассказать о моём сыне." }, { role: "assistant", text: "С удовольствием послушаю! Сколько ему лет?" }],
+    turn: "мой сын его один год",
+    errors: [{ said: "его", better: ["ему"] }],
+  },
+  {
     id: "error-prepositional",
     kind: "error",
     about: "Location after 'в' needs the prepositional case.",

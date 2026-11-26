@@ -8,6 +8,9 @@ export type EvalCase = {
   turn: string;
   // Recognised text that must not be corrected or mentioned.
   slips?: string[];
+  // For a slip that must also be read as the word meant: any one of these
+  // shows it was, in the reply or in the hidden note of what the learner meant.
+  understood?: string[];
   // Mistakes that must be corrected; any listed `better` form is accepted.
   errors?: { said: string; better: string[] }[];
   // For ambiguous cases: the form whose treatment is reported.
@@ -20,6 +23,7 @@ export type CheckName =
   | "format"
   | "plain text"
   | "slip left alone"
+  | "slip understood"
   | "error corrected"
   | "clean turn untouched"
   | "word supplied";
@@ -69,6 +73,8 @@ export function judge(testCase: EvalCase, raw: string): Verdict {
     checks["slip left alone"] = testCase.slips!.every(
       (slip) => !has(visible, slip) && !fixes.some((item) => has(item.said, slip)),
     );
+  if (testCase.understood)
+    checks["slip understood"] = testCase.understood.some((word) => has(`${reply.text}\n${reply.meant ?? ""}`, word));
   if (testCase.kind === "error")
     checks["error corrected"] = testCase.errors!.every((error) =>
       fixes.some(

@@ -2,7 +2,7 @@ import type { CheckName, EvalCase, Verdict } from "./checks";
 
 export type Run = { version: string; caseId: string; raw: string; verdict?: Verdict; failure?: string };
 
-const checkNames: CheckName[] = ["format", "plain text", "slip left alone", "error corrected", "clean turn untouched"];
+const checkNames: CheckName[] = ["format", "plain text", "slip left alone", "slip understood", "error corrected", "clean turn untouched"];
 const rate = (passed: number, total: number) =>
   total ? `${passed}/${total} (${Math.round((100 * passed) / total)}%)` : "–";
 const average = (values: number[]) =>
