@@ -66,7 +66,12 @@ const families = {
 };
 type Family = keyof typeof families;
 
-async function runChat(version: Version, prompt: string, input: string, custom: { before?: string; turn?: string }) {
+// Everything the model is given for a run: which model, how hard it is asked
+// to think, the whole system instruction (the prompt and the context added
+// after it), and the messages. Built the same way whether it is only being
+// shown or is being run, so what is shown is what is sent.
+type Sent = { model: string; effort?: string; format?: string; instruction: string; messages: { role: string; text: string }[] };
+function chatRequest(version: Version, prompt: string, input: string, custom: { before?: string; turn?: string }) {
   const testCase = russianCases.find((item) => item.id === input);
   const history = testCase ? testCase.history : custom.before?.trim() ? [{ role: "assistant" as const, text: custom.before.trim() }] : [];
   const turn = testCase ? testCase.turn : (custom.turn ?? "").trim();
@@ -79,7 +84,13 @@ async function runChat(version: Version, prompt: string, input: string, custom: 
   if (request.action !== "generate") throw new Error("Expected a chat request");
   // From v7 the reply is JSON to a schema, with low effort; before, tagged text.
   const options = number(version) >= 7 ? { effort: "low" as const, format: chatSchemaFormat } : undefined;
-  const raw = await generate(request.settings, request.messages, chatInstruction(request, () => prompt), keys(), fetch, undefined, options);
+  const instruction = chatInstruction(request, () => prompt);
+  const sent: Sent = { model: request.settings.model, effort: options?.effort, format: options?.format.name, instruction, messages: request.messages.map(({ role, text }) => ({ role, text })) };
+  return { testCase, turn, request, options, instruction, sent };
+}
+async function runChat(version: Version, prompt: string, input: string, custom: { before?: string; turn?: string }) {
+  const { testCase, turn, request, options, instruction, sent } = chatRequest(version, prompt, input, custom);
+  const raw = await generate(request.settings, request.messages, instruction, keys(), fetch, undefined, options);
   const reply = parseChatReply(raw);
   const verdict = testCase ? judge(testCase, raw) : undefined;
   return {
@@ -91,23 +102,26 @@ async function runChat(version: Version, prompt: string, input: string, custom: 
     meant: reply.meant ?? "",
     checks: verdict ? Object.entries(verdict.checks).map(([name, passed]) => ({ name, passed: !!passed })) : [],
     raw,
+    sent,
   };
 }
 
-async function runQuestions(prompt: string, input: string) {
+function questionsRequest(prompt: string, input: string) {
   const [id, count] = input.split("|");
   const testCase = russianVideoCases.find((item) => item.id === id);
   if (!testCase) throw new Error("Choose a video.");
   const video = videoSchema.parse({ ...testCase.video, id: testCase.video.youtubeId, createdAt: "2026-01-01T00:00:00.000Z" });
   const keep = count === "all" ? testCase.saved.length : Number(count);
   const saved = testCase.saved.filter((_, index, all) => keep > 0 && Math.floor((index * keep) / all.length) !== Math.floor(((index - 1) * keep) / all.length)).map((word) => word.phrase);
-  const transcript = transcriptWithHighlights(video.lines, saved);
   const model = managedModel("videoQuestions");
-  const raw = await generate(
-    { ...managedPartner, ...model, mode: "api", native: "en-US", target: "ru-RU", autoSpeak: false },
-    [{ role: "user", text: JSON.stringify({ title: video.title, transcript }) }],
-    prompt, keys(), fetch, undefined, { effort: model.effort, format: videoQuestionsSchemaFormat },
-  );
+  const settings = { ...managedPartner, ...model, mode: "api" as const, native: "en-US", target: "ru-RU", autoSpeak: false };
+  const messages = [{ role: "user" as const, text: JSON.stringify({ title: video.title, transcript: transcriptWithHighlights(video.lines, saved) }) }];
+  const sent: Sent = { model: settings.model, effort: model.effort, format: videoQuestionsSchemaFormat.name, instruction: prompt, messages };
+  return { saved, settings, model, messages, sent };
+}
+async function runQuestions(prompt: string, input: string) {
+  const { saved, settings, model, messages, sent } = questionsRequest(prompt, input);
+  const raw = await generate(settings, messages, prompt, keys(), fetch, undefined, { effort: model.effort, format: videoQuestionsSchemaFormat });
   const written = (JSON.parse(raw).questions ?? []) as { question: string; translation: string; hints: { phrase: string; meaning: string }[] }[];
   return {
     kind: "questions" as const,
@@ -118,6 +132,7 @@ async function runQuestions(prompt: string, input: string) {
       hints: coachHints({ phrase: "", meaning: "", ...item } as CoachQuestion, saved).split("\n").filter(Boolean).map(readHint),
     })),
     raw,
+    sent,
   };
 }
 
@@ -144,6 +159,14 @@ createServer(async (request, response) => {
       const version = url.searchParams.get("version") ?? "";
       if (!family || !family.versions.includes(version)) return send(response, 404, { error: "No such prompt." });
       return send(response, 200, { text: family.text(version) });
+    }
+    // What a run would send, without sending it.
+    if (request.method === "POST" && url.pathname === "/api/sent") {
+      const body = await read(request);
+      const family = families[body.family as Family];
+      if (!family || !family.versions.includes(body.version)) return send(response, 404, { error: "No such prompt." });
+      const prompt = typeof body.prompt === "string" && body.prompt.trim() ? body.prompt : family.text(body.version);
+      return send(response, 200, body.family === "chat" ? chatRequest(body.version, prompt, String(body.input ?? ""), body.custom ?? {}).sent : questionsRequest(prompt, String(body.input ?? "")).sent);
     }
     if (request.method === "POST" && url.pathname === "/api/run") {
       const body = await read(request);

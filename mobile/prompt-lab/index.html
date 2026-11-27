@@ -43,6 +43,8 @@
   .q { font:17px/1.5 Georgia, serif; }
   .tr { color:var(--muted); }
   .hint b { font-weight:700; } .hint.suggested b { font-weight:400; color:var(--accent); }
+  h4 { font-size:12px; color:var(--muted); margin:12px 0 4px; font-weight:600; }
+  .sentbody pre { max-height:360px; overflow:auto; }
   pre { white-space:pre-wrap; word-break:break-word; font:12px/1.5 ui-monospace, Menlo, monospace; background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:9px; }
 </style>
 </head>
@@ -87,15 +89,17 @@ function pane(index) {
       <button class="reset" hidden>Back to ${escape(side.version)} as written</button>
     </div>
     <details class="wording"><summary>The prompt's wording (you can change it here before running)</summary><textarea spellcheck="false"></textarea><div class="diff" hidden></div></details>
+    <details class="sent"><summary>Everything the model is given</summary><div class="sentbody tr">Open to see it.</div></details>
     <div class="status"></div>
     <div class="out"></div>`;
   const area = $("textarea", root);
   area.value = side.text;
   const mark = () => { const edited = side.text !== side.original; $(".edited", root).hidden = !edited; $(".reset", root).hidden = !edited; };
   mark();
-  area.addEventListener("input", () => { side.text = area.value; mark(); drawDiff(); });
+  area.addEventListener("input", () => { side.text = area.value; mark(); drawDiff(); given(index); });
+  $(".sent", root).addEventListener("toggle", () => given(index));
   $(".version", root).addEventListener("change", (event) => load(index, event.target.value));
-  $(".reset", root).addEventListener("click", () => { side.text = side.original; area.value = side.text; mark(); drawDiff(); });
+  $(".reset", root).addEventListener("click", () => { side.text = side.original; area.value = side.text; mark(); drawDiff(); given(index); });
   $(".run", root).addEventListener("click", () => run(index));
   if (showDiff) $(".wording", root).open = true;
 }
@@ -106,6 +110,27 @@ async function load(index, version) {
   side.original = side.text = (await api(`/api/prompt?family=${family().id}&version=${version}`)).text;
   pane(index);
   drawDiff();
+}
+
+// Everything a run on this side would send: the model, the whole system
+// instruction (the prompt and the context added after it) and the messages.
+const body = (index) => ({ family: family().id, version: sides[index].version, prompt: sides[index].text, input: $("#input").value, custom: { before: $("#before").value, turn: $("#turn").value } });
+const size = (text) => `${text.length.toLocaleString()} characters`;
+function drawSent(index, sent) {
+  $(`section[data-side="${index}"] .sentbody`).innerHTML = `
+    <div>Model <b>${escape(sent.model)}</b>${sent.effort ? ` · effort <b>${escape(sent.effort)}</b>` : ""} · reply ${sent.format ? `as JSON to the schema <b>${escape(sent.format)}</b>` : "as plain text with tags"}</div>
+    <h4>System instruction: the prompt, then the context added after it · ${size(sent.instruction)}</h4><pre>${escape(sent.instruction)}</pre>
+    ${sent.messages.map((message) => `<h4>${message.role === "user" ? "Message from the learner's side" : "Message from the partner"} · ${size(message.text)}</h4><pre>${escape(message.text)}</pre>`).join("")}`;
+}
+const pending = [0, 0];
+function given(index) {
+  const root = $(`section[data-side="${index}"]`);
+  if (!root || !$(".sent", root)?.open) return;
+  clearTimeout(pending[index]);
+  pending[index] = setTimeout(async () => {
+    try { drawSent(index, await api("/api/sent", body(index))); }
+    catch (error) { $(".sentbody", root).textContent = error.message; }
+  }, 250);
 }
 
 // Words on one side that are not on the other, by the longest run they share.
@@ -167,8 +192,10 @@ async function run(index) {
   const tick = setInterval(() => { status.textContent = `Running… ${Math.round((Date.now() - started) / 1000)}s`; }, 500);
   status.textContent = "Running…";
   try {
-    const result = await api("/api/run", { family: family().id, version: side.version, prompt: side.text, input: $("#input").value, custom: { before: $("#before").value, turn: $("#turn").value } });
+    const result = await api("/api/run", body(index));
     show(index, result);
+    // What was really sent for this run.
+    if ($(".sent", root).open) drawSent(index, result.sent);
     status.textContent = `${side.version}${side.text !== side.original ? " (edited)" : ""} · ${result.seconds}s`;
   } catch (error) {
     status.className = "status error";
@@ -183,6 +210,7 @@ function inputs() {
   const custom = family().id === "chat" && $("#input").value === "custom";
   document.querySelectorAll(".custom").forEach((item) => { item.style.display = custom ? "" : "none"; });
   $("#about").textContent = family().inputs.find((item) => item.id === $("#input").value)?.about ?? "";
+  given(0); given(1);
 }
 async function chooseFamily() {
   $("#input").innerHTML = family().inputs.map((item) => `<option value="${escape(item.id)}">${escape(item.name)}</option>`).join("");
@@ -198,6 +226,7 @@ async function chooseFamily() {
   $("#family").innerHTML = families.map((item) => `<option value="${item.id}">${escape(item.name)}</option>`).join("");
   $("#family").addEventListener("change", chooseFamily);
   $("#input").addEventListener("change", inputs);
+  ["#before", "#turn"].forEach((id) => $(id).addEventListener("input", () => { given(0); given(1); }));
   $("#both").addEventListener("click", () => { run(0); run(1); });
   $("#differences").addEventListener("click", (event) => {
     showDiff = !showDiff;
