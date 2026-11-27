@@ -1,0 +1,164 @@
+// Prompt lab: a local page for checking one prompt against another.
+//   npm run prompt-lab          then open http://localhost:4477
+// Pick a kind of prompt, an input, and a version on each side of a split
+// screen; run both and read what each produces, side by side. The wording of
+// a version can be changed on the page before running, to try an idea without
+// writing a new version file. Nothing here is part of the app or is deployed.
+// Running needs an OpenAI key: LLM_API_KEYS in the environment, or in
+// functions/.secret.local. Without one the prompts can still be read and compared.
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { managedModel, managedPartner } from "../src/core/managedAi";
+import { parseChatReply } from "../src/core/corrections";
+import { coachHints, readHint, transcriptWithHighlights, videoSchema, type CoachQuestion } from "../src/core/videos";
+import { chatInstruction, llmRequestSchema, parseKeys } from "../server/llm";
+import { chatPrompts, chatPromptVersion, stepPrompts, stepPromptVersion } from "../server/prompts";
+import { generate } from "../server/providers";
+import { chatSchemaFormat, videoQuestionsSchemaFormat } from "../server/schemas";
+import { judge } from "../evals/checks";
+import { russianCases } from "../evals/cases.ru";
+import { russianVideoCases } from "../evals/video.cases.ru";
+
+const port = Number(process.env.PORT ?? 4477);
+const native = "English", target = "Русский";
+
+function keys() {
+  let raw = process.env.LLM_API_KEYS;
+  if (!raw)
+    try {
+      raw = readFileSync(join("functions", ".secret.local"), "utf8").match(/^LLM_API_KEYS=(.*)$/m)?.[1];
+    } catch {}
+  const parsed = parseKeys(raw ?? "");
+  if (!parsed.openai) throw new Error("No OpenAI key found. Set LLM_API_KEYS, or add it to functions/.secret.local, and start the lab again.");
+  return parsed;
+}
+
+// The kinds of prompt that can be compared. Each knows its versions, the
+// inputs it can be run on, the wording of a version, and how to run it.
+type Version = string;
+const number = (version: Version) => Number(version.slice(1));
+// Only versions that take the same input and give the same shape of output
+// can be put side by side: for the question writer that is v5 onwards.
+const questionVersions = Object.keys(stepPrompts).filter((version) => number(version) >= 5);
+const families = {
+  chat: {
+    name: "Chat partner",
+    versions: Object.keys(chatPrompts),
+    current: chatPromptVersion as string,
+    inputs: [
+      { id: "custom", name: "Something I type" },
+      ...russianCases.map((item) => ({ id: item.id, name: `${item.id} — ${item.turn}`, about: item.about })),
+    ],
+    text: (version: Version) => chatPrompts[version as keyof typeof chatPrompts](native, target, { speaker: "male" }),
+  },
+  questions: {
+    name: "Video questions",
+    versions: questionVersions,
+    current: stepPromptVersion as string,
+    inputs: russianVideoCases.flatMap((item) => [
+      { id: `${item.id}|all`, name: `${item.video.title} — all ${item.saved.length} saved phrases`, about: item.about },
+      { id: `${item.id}|20`, name: `${item.video.title} — 20 saved phrases`, about: item.about },
+      { id: `${item.id}|0`, name: `${item.video.title} — nothing saved`, about: item.about },
+    ]),
+    text: (version: Version) => (stepPrompts[version as keyof typeof stepPrompts] as { videoQuestions: (native: string, target: string) => string }).videoQuestions(native, target),
+  },
+};
+type Family = keyof typeof families;
+
+async function runChat(version: Version, prompt: string, input: string, custom: { before?: string; turn?: string }) {
+  const testCase = russianCases.find((item) => item.id === input);
+  const history = testCase ? testCase.history : custom.before?.trim() ? [{ role: "assistant" as const, text: custom.before.trim() }] : [];
+  const turn = testCase ? testCase.turn : (custom.turn ?? "").trim();
+  if (!turn) throw new Error("Type what the learner says first.");
+  const request = llmRequestSchema.parse({
+    action: "generate", askSpeaker: false,
+    settings: { ...managedPartner, mode: "api", native: "en-US", target: "ru-RU", autoSpeak: false, speaker: "male" },
+    messages: [...history, { role: "user" as const, text: turn }].map((message, index) => ({ ...message, id: `m${index}`, final: true, createdAt: "2026-01-01T00:00:00.000Z" })),
+  });
+  if (request.action !== "generate") throw new Error("Expected a chat request");
+  // From v7 the reply is JSON to a schema, with low effort; before, tagged text.
+  const options = number(version) >= 7 ? { effort: "low" as const, format: chatSchemaFormat } : undefined;
+  const raw = await generate(request.settings, request.messages, chatInstruction(request, () => prompt), keys(), fetch, undefined, options);
+  const reply = parseChatReply(raw);
+  const verdict = testCase ? judge(testCase, raw) : undefined;
+  return {
+    kind: "chat" as const,
+    learner: turn,
+    reply: reply.text,
+    corrections: reply.corrections.filter((item) => !item.misheard).map((item) => `${item.said} → ${item.better}${item.note ? ` (${item.note})` : ""}`),
+    slips: reply.corrections.filter((item) => item.misheard).map((item) => `${item.said} → ${item.better}`),
+    meant: reply.meant ?? "",
+    checks: verdict ? Object.entries(verdict.checks).map(([name, passed]) => ({ name, passed: !!passed })) : [],
+    raw,
+  };
+}
+
+async function runQuestions(prompt: string, input: string) {
+  const [id, count] = input.split("|");
+  const testCase = russianVideoCases.find((item) => item.id === id);
+  if (!testCase) throw new Error("Choose a video.");
+  const video = videoSchema.parse({ ...testCase.video, id: testCase.video.youtubeId, createdAt: "2026-01-01T00:00:00.000Z" });
+  const keep = count === "all" ? testCase.saved.length : Number(count);
+  const saved = testCase.saved.filter((_, index, all) => keep > 0 && Math.floor((index * keep) / all.length) !== Math.floor(((index - 1) * keep) / all.length)).map((word) => word.phrase);
+  const transcript = transcriptWithHighlights(video.lines, saved);
+  const model = managedModel("videoQuestions");
+  const raw = await generate(
+    { ...managedPartner, ...model, mode: "api", native: "en-US", target: "ru-RU", autoSpeak: false },
+    [{ role: "user", text: JSON.stringify({ title: video.title, transcript }) }],
+    prompt, keys(), fetch, undefined, { effort: model.effort, format: videoQuestionsSchemaFormat },
+  );
+  const written = (JSON.parse(raw).questions ?? []) as { question: string; translation: string; hints: { phrase: string; meaning: string }[] }[];
+  return {
+    kind: "questions" as const,
+    highlighted: saved.length,
+    questions: written.map((item) => ({
+      question: item.question,
+      translation: item.translation,
+      hints: coachHints({ phrase: "", meaning: "", ...item } as CoachQuestion, saved).split("\n").filter(Boolean).map(readHint),
+    })),
+    raw,
+  };
+}
+
+const send = (response: ServerResponse, status: number, body: unknown, type = "application/json") => {
+  response.writeHead(status, { "content-type": `${type}; charset=utf-8`, "cache-control": "no-store" });
+  response.end(typeof body === "string" ? body : JSON.stringify(body));
+};
+const read = (request: IncomingMessage) => new Promise<any>((resolve, reject) => {
+  let body = "";
+  request.on("data", (chunk) => { body += chunk; if (body.length > 2_000_000) reject(new Error("Too much sent.")); });
+  request.on("end", () => { try { resolve(JSON.parse(body || "{}")); } catch { reject(new Error("That was not JSON.")); } });
+});
+
+createServer(async (request, response) => {
+  try {
+    const url = new URL(request.url ?? "/", `http://localhost:${port}`);
+    if (request.method === "GET" && url.pathname === "/")
+      // Read each time, so the page can be changed without starting again.
+      return send(response, 200, readFileSync(join("prompt-lab", "index.html"), "utf8"), "text/html");
+    if (request.method === "GET" && url.pathname === "/api/families")
+      return send(response, 200, Object.entries(families).map(([id, family]) => ({ id, name: family.name, versions: family.versions, current: family.current, inputs: family.inputs })));
+    if (request.method === "GET" && url.pathname === "/api/prompt") {
+      const family = families[url.searchParams.get("family") as Family];
+      const version = url.searchParams.get("version") ?? "";
+      if (!family || !family.versions.includes(version)) return send(response, 404, { error: "No such prompt." });
+      return send(response, 200, { text: family.text(version) });
+    }
+    if (request.method === "POST" && url.pathname === "/api/run") {
+      const body = await read(request);
+      const family = families[body.family as Family];
+      if (!family || !family.versions.includes(body.version)) return send(response, 404, { error: "No such prompt." });
+      const prompt = typeof body.prompt === "string" && body.prompt.trim() ? body.prompt : family.text(body.version);
+      const started = Date.now();
+      const result = body.family === "chat" ? await runChat(body.version, prompt, String(body.input ?? ""), body.custom ?? {}) : await runQuestions(prompt, String(body.input ?? ""));
+      return send(response, 200, { ...result, seconds: Math.round((Date.now() - started) / 100) / 10 });
+    }
+    send(response, 404, { error: "Not found." });
+  } catch (error) {
+    send(response, 500, { error: (error as Error).message });
+  }
+}).listen(port, "127.0.0.1", () => {
+  console.log(`Prompt lab: http://localhost:${port}`);
+  try { keys(); } catch (error) { console.log(`${(error as Error).message}\nUntil then prompts can be read and compared, but not run.`); }
+});

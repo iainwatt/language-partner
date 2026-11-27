@@ -54,6 +54,7 @@
     "eval:script": "node --import tsx evals/run-script.ts",
     "eval:review": "node --import tsx evals/run-review.ts",
     "eval:video": "node --import tsx evals/run-video.ts",
+    "prompt-lab": "node --import tsx prompt-lab/server.ts",
     "build:functions": "esbuild server/index.ts --bundle --platform=node --target=node22 --format=cjs --outfile=functions/lib/index.js --external:firebase-admin/* --external:firebase-functions/*",
     "seed:grammar": "tsx scripts/seed-grammar.ts",
     "add:video": "tsx scripts/add-video.ts",

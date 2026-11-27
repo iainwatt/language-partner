@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt lab</title>
+<style>
+  :root { --bg:#F7F5EF; --paper:#FFFDFA; --ink:#26241F; --muted:#6A655C; --line:#D8D2C6; --accent:#796114; --pale:#EFE8D5; --good:#2F6B3A; --bad:#9D4039; --mark:#F4E3A1; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1B1A17; --paper:#24221E; --ink:#EDE9DF; --muted:#A39D91; --line:#3A372F; --accent:#D8BC5A; --pale:#2E2B24; --good:#7FC08A; --bad:#E08A82; --mark:#5A4B12; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; }
+  header { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line); padding:12px 16px; display:flex; flex-wrap:wrap; gap:10px 14px; align-items:end; }
+  h1 { font-size:17px; margin:0 8px 6px 0; }
+  label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--muted); }
+  select, input[type=text], textarea, button { font:inherit; color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:7px 9px; }
+  select { max-width:44ch; }
+  button { cursor:pointer; background:var(--pale); }
+  button.primary { background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:600; }
+  button:disabled { opacity:.5; cursor:default; }
+  .grow { flex:1 1 220px; }
+  .about { flex-basis:100%; color:var(--muted); font-size:13px; margin:0; }
+  main { display:grid; grid-template-columns:1fr 1fr; gap:0; }
+  @media (max-width: 760px) { main { grid-template-columns:1fr; } }
+  section { padding:14px 16px 40px; min-width:0; }
+  section + section { border-left:1px solid var(--line); }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:end; margin-bottom:10px; }
+  .badge { font-size:12px; padding:2px 8px; border-radius:999px; background:var(--mark); }
+  details { margin:8px 0 14px; }
+  summary { cursor:pointer; color:var(--muted); font-size:13px; }
+  textarea { width:100%; min-height:260px; font:13px/1.5 ui-monospace, Menlo, monospace; resize:vertical; margin-top:6px; }
+  .diff { white-space:pre-wrap; font:13px/1.55 ui-monospace, Menlo, monospace; background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:9px; margin-top:6px; max-height:420px; overflow:auto; }
+  .diff mark { background:var(--mark); color:inherit; border-radius:3px; }
+  .status { color:var(--muted); font-size:13px; min-height:20px; }
+  .error { color:var(--bad); }
+  .out h3 { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:16px 0 4px; }
+  .reply { font:18px/1.55 Georgia, "Times New Roman", serif; white-space:pre-wrap; }
+  .learner { background:var(--pale); border-radius:14px; padding:8px 12px; display:inline-block; }
+  ul { margin:4px 0; padding-left:20px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { font-size:12px; padding:2px 9px; border-radius:999px; border:1px solid currentColor; }
+  .pass { color:var(--good); } .fail { color:var(--bad); }
+  ol { padding-left:26px; } ol > li { margin-bottom:14px; }
+  .q { font:17px/1.5 Georgia, serif; }
+  .tr { color:var(--muted); }
+  .hint b { font-weight:700; } .hint.suggested b { font-weight:400; color:var(--accent); }
+  pre { white-space:pre-wrap; word-break:break-word; font:12px/1.5 ui-monospace, Menlo, monospace; background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:9px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prompt lab</h1>
+  <label>Kind of prompt<select id="family"></select></label>
+  <label class="grow">Run it on<select id="input"></select></label>
+  <label class="grow custom">Partner said before (optional)<input type="text" id="before" placeholder="Сколько лет твоему сыну?"></label>
+  <label class="grow custom">Learner says<input type="text" id="turn" placeholder="мой сын его один год"></label>
+  <label><span>&nbsp;</span><button id="differences">Show differences in wording</button></label>
+  <label><span>&nbsp;</span><button class="primary" id="both">Run both</button></label>
+  <p class="about" id="about"></p>
+</header>
+<main>
+  <section data-side="0"></section>
+  <section data-side="1"></section>
+</main>
+<script>
+const $ = (selector, root = document) => root.querySelector(selector);
+const escape = (text) => String(text ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let families = [], showDiff = false;
+// Each side: the version chosen, its wording as written, and the wording as edited on the page.
+const sides = [{ version: "", original: "", text: "" }, { version: "", original: "", text: "" }];
+const family = () => families.find((item) => item.id === $("#family").value);
+
+async function api(path, body) {
+  const response = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : undefined);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "The request failed.");
+  return data;
+}
+
+function pane(index) {
+  const root = $(`section[data-side="${index}"]`);
+  const side = sides[index];
+  root.innerHTML = `
+    <div class="bar">
+      <label>Version<select class="version">${family().versions.map((v) => `<option value="${v}"${v === side.version ? " selected" : ""}>${v}${v === family().current ? " (in use)" : ""}</option>`).join("")}</select></label>
+      <button class="run">Run</button>
+      <span class="badge edited" hidden>edited</span>
+      <button class="reset" hidden>Back to ${escape(side.version)} as written</button>
+    </div>
+    <details class="wording"><summary>The prompt's wording (you can change it here before running)</summary><textarea spellcheck="false"></textarea><div class="diff" hidden></div></details>
+    <div class="status"></div>
+    <div class="out"></div>`;
+  const area = $("textarea", root);
+  area.value = side.text;
+  const mark = () => { const edited = side.text !== side.original; $(".edited", root).hidden = !edited; $(".reset", root).hidden = !edited; };
+  mark();
+  area.addEventListener("input", () => { side.text = area.value; mark(); drawDiff(); });
+  $(".version", root).addEventListener("change", (event) => load(index, event.target.value));
+  $(".reset", root).addEventListener("click", () => { side.text = side.original; area.value = side.text; mark(); drawDiff(); });
+  $(".run", root).addEventListener("click", () => run(index));
+  if (showDiff) $(".wording", root).open = true;
+}
+
+async function load(index, version) {
+  const side = sides[index];
+  side.version = version;
+  side.original = side.text = (await api(`/api/prompt?family=${family().id}&version=${version}`)).text;
+  pane(index);
+  drawDiff();
+}
+
+// Words on one side that are not on the other, by the longest run they share.
+function differing(a, b) {
+  const rows = a.length + 1, columns = b.length + 1, table = new Uint16Array(rows * columns);
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--)
+    table[i * columns + j] = a[i] === b[j] ? table[(i + 1) * columns + j + 1] + 1 : Math.max(table[(i + 1) * columns + j], table[i * columns + j + 1]);
+  const onlyA = new Set(), onlyB = new Set();
+  let i = 0, j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; } else if (table[(i + 1) * columns + j] >= table[i * columns + j + 1]) onlyA.add(i++); else onlyB.add(j++);
+  }
+  while (i < a.length) onlyA.add(i++);
+  while (j < b.length) onlyB.add(j++);
+  return [onlyA, onlyB];
+}
+function drawDiff() {
+  const parts = sides.map((side) => side.text.split(/(\s+)/));
+  const words = parts.map((list) => list.filter((part) => part.trim()));
+  const [onlyA, onlyB] = showDiff ? differing(words[0], words[1]) : [new Set(), new Set()];
+  [onlyA, onlyB].forEach((only, index) => {
+    const root = $(`section[data-side="${index}"]`);
+    const box = $(".diff", root);
+    if (!box) return;
+    box.hidden = !showDiff;
+    $("textarea", root).hidden = showDiff;
+    let at = 0;
+    box.innerHTML = showDiff ? parts[index].map((part) => (part.trim() ? (only.has(at++) ? `<mark>${escape(part)}</mark>` : escape(part)) : escape(part))).join("") : "";
+  });
+}
+
+function show(index, result) {
+  const out = $(`section[data-side="${index}"] .out`);
+  if (result.kind === "chat")
+    out.innerHTML = `
+      <h3>Learner</h3><div class="learner">${escape(result.learner)}</div>
+      <h3>Reply</h3><div class="reply">${escape(result.reply)}</div>
+      <h3>Corrections shown</h3>${result.corrections.length ? `<ul>${result.corrections.map((line) => `<li>${escape(line)}</li>`).join("")}</ul>` : "<div class='tr'>none</div>"}
+      <h3>Recognition slips noted, never shown</h3>${result.slips.length ? `<ul>${result.slips.map((line) => `<li>${escape(line)}</li>`).join("")}</ul>` : "<div class='tr'>none</div>"}
+      <h3>What the learner meant</h3><div class="tr">${escape(result.meant) || "none"}</div>
+      ${result.checks.length ? `<h3>Checks for this case</h3><div class="chips">${result.checks.map((check) => `<span class="chip ${check.passed ? "pass" : "fail"}">${check.passed ? "✓" : "✗"} ${escape(check.name)}</span>`).join("")}</div>` : ""}
+      <details><summary>Exactly what the model returned</summary><pre>${escape(result.raw)}</pre></details>`;
+  else
+    out.innerHTML = `
+      <h3>${result.questions.length} questions · ${result.questions.reduce((sum, item) => sum + item.hints.length, 0)} hints · ${result.highlighted} phrases highlighted</h3>
+      <ol>${result.questions.map((item) => `<li><div class="q">${escape(item.question)}</div><div class="tr">${escape(item.translation)}</div>
+        ${item.hints.map((hint) => `<div class="hint${hint.suggested ? " suggested" : ""}"><b>${escape(hint.phrase)}</b>${hint.meaning ? ` <span class="tr">${escape(hint.meaning)}</span>` : ""}</div>`).join("") || "<div class='tr'>no hints</div>"}</li>`).join("")}</ol>
+      <div class="tr">Bold hints hold a phrase the learner highlighted; the others are suggestions.</div>
+      <details><summary>Exactly what the model returned</summary><pre>${escape(result.raw)}</pre></details>`;
+}
+
+async function run(index) {
+  const root = $(`section[data-side="${index}"]`);
+  const status = $(".status", root), button = $(".run", root);
+  const side = sides[index];
+  button.disabled = true;
+  status.className = "status";
+  const started = Date.now();
+  const tick = setInterval(() => { status.textContent = `Running… ${Math.round((Date.now() - started) / 1000)}s`; }, 500);
+  status.textContent = "Running…";
+  try {
+    const result = await api("/api/run", { family: family().id, version: side.version, prompt: side.text, input: $("#input").value, custom: { before: $("#before").value, turn: $("#turn").value } });
+    show(index, result);
+    status.textContent = `${side.version}${side.text !== side.original ? " (edited)" : ""} · ${result.seconds}s`;
+  } catch (error) {
+    status.className = "status error";
+    status.textContent = error.message;
+  } finally {
+    clearInterval(tick);
+    button.disabled = false;
+  }
+}
+
+function inputs() {
+  const custom = family().id === "chat" && $("#input").value === "custom";
+  document.querySelectorAll(".custom").forEach((item) => { item.style.display = custom ? "" : "none"; });
+  $("#about").textContent = family().inputs.find((item) => item.id === $("#input").value)?.about ?? "";
+}
+async function chooseFamily() {
+  $("#input").innerHTML = family().inputs.map((item) => `<option value="${escape(item.id)}">${escape(item.name)}</option>`).join("");
+  inputs();
+  const versions = family().versions;
+  // The one in use on the right, the one before it on the left.
+  const current = Math.max(0, versions.indexOf(family().current));
+  await Promise.all([load(0, versions[Math.max(0, current - 1)]), load(1, versions[current])]);
+}
+
+(async () => {
+  families = await api("/api/families");
+  $("#family").innerHTML = families.map((item) => `<option value="${item.id}">${escape(item.name)}</option>`).join("");
+  $("#family").addEventListener("change", chooseFamily);
+  $("#input").addEventListener("change", inputs);
+  $("#both").addEventListener("click", () => { run(0); run(1); });
+  $("#differences").addEventListener("click", (event) => {
+    showDiff = !showDiff;
+    event.target.textContent = showDiff ? "Edit the wording" : "Show differences in wording";
+    document.querySelectorAll(".wording").forEach((item) => { item.open = true; });
+    drawDiff();
+  });
+  await chooseFamily();
+})();
+</script>
+</body>
+</html>
