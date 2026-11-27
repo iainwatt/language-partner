@@ -7,8 +7,8 @@
 // screen; run both and read what each produces, side by side. The wording of
 // a version can be changed on the page before running, to try an idea without
 // writing a new version file. Nothing here is part of the app or is deployed.
-// Running needs an OpenAI key: LLM_API_KEYS in the environment, or in
-// mobile/functions/.secret.local. Without one the prompts can still be read and compared.
+// Running needs an OpenAI key, in prompt-lab/.env (see .env.example). Without
+// one the prompts can still be read and compared.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -26,14 +26,25 @@ import { russianVideoCases } from "../mobile/evals/video.cases.ru";
 const port = Number(process.env.PORT ?? 4477);
 const native = "English", target = "Русский";
 
+// The key is looked for in this order: the environment, prompt-lab/.env,
+// then the app's local key file. In .env either line will do:
+//   OPENAI_API_KEY=sk-...
+//   LLM_API_KEYS={"openai":"sk-..."}
+function fromFile(path: string, name: string) {
+  try {
+    const value = readFileSync(path, "utf8").match(new RegExp(`^\\s*${name}\\s*=\\s*(.*?)\\s*$`, "m"))?.[1] ?? "";
+    // Quotes around the whole value are allowed, as in most .env files.
+    return /^(["']).*\1$/.test(value) && !value.startsWith("{") ? value.slice(1, -1) : value.replace(/^'(\{.*\})'$/, "$1");
+  } catch {
+    return "";
+  }
+}
 function keys() {
-  let raw = process.env.LLM_API_KEYS;
-  if (!raw)
-    try {
-      raw = readFileSync(join("functions", ".secret.local"), "utf8").match(/^LLM_API_KEYS=(.*)$/m)?.[1];
-    } catch {}
-  const parsed = parseKeys(raw ?? "");
-  if (!parsed.openai) throw new Error("No OpenAI key found. Set LLM_API_KEYS, or add it to mobile/functions/.secret.local, and start the lab again.");
+  const env = join(__dirname, ".env");
+  const plain = process.env.OPENAI_API_KEY || fromFile(env, "OPENAI_API_KEY");
+  const raw = process.env.LLM_API_KEYS || fromFile(env, "LLM_API_KEYS") || (plain ? JSON.stringify({ openai: plain }) : "") || fromFile(join("functions", ".secret.local"), "LLM_API_KEYS");
+  const parsed = parseKeys(raw);
+  if (!parsed.openai) throw new Error("No OpenAI key found. Put OPENAI_API_KEY=sk-... in prompt-lab/.env and start the lab again.");
   return parsed;
 }
 
