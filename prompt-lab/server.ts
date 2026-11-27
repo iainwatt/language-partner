@@ -1,24 +1,27 @@
 // Prompt lab: a local page for checking one prompt against another.
-//   npm run prompt-lab          then open http://localhost:4477
+//   cd prompt-lab && npm start      then open http://localhost:4477
+// It lives beside the mobile app, not in it, and reads the app's prompts and
+// eval cases from ../mobile. It is run from the mobile folder (npm start does
+// that), so the app's own packages and its local key file are found.
 // Pick a kind of prompt, an input, and a version on each side of a split
 // screen; run both and read what each produces, side by side. The wording of
 // a version can be changed on the page before running, to try an idea without
 // writing a new version file. Nothing here is part of the app or is deployed.
 // Running needs an OpenAI key: LLM_API_KEYS in the environment, or in
-// functions/.secret.local. Without one the prompts can still be read and compared.
+// mobile/functions/.secret.local. Without one the prompts can still be read and compared.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { managedModel, managedPartner } from "../src/core/managedAi";
-import { parseChatReply } from "../src/core/corrections";
-import { coachHints, readHint, transcriptWithHighlights, videoSchema, type CoachQuestion } from "../src/core/videos";
-import { chatInstruction, llmRequestSchema, parseKeys } from "../server/llm";
-import { chatPrompts, chatPromptVersion, stepPrompts, stepPromptVersion } from "../server/prompts";
-import { generate } from "../server/providers";
-import { chatSchemaFormat, videoQuestionsSchemaFormat } from "../server/schemas";
-import { judge } from "../evals/checks";
-import { russianCases } from "../evals/cases.ru";
-import { russianVideoCases } from "../evals/video.cases.ru";
+import { managedModel, managedPartner } from "../mobile/src/core/managedAi";
+import { parseChatReply } from "../mobile/src/core/corrections";
+import { coachHints, readHint, transcriptWithHighlights, videoSchema, type CoachQuestion } from "../mobile/src/core/videos";
+import { chatInstruction, llmRequestSchema, parseKeys } from "../mobile/server/llm";
+import { chatPrompts, chatPromptVersion, stepPrompts, stepPromptVersion } from "../mobile/server/prompts";
+import { generate } from "../mobile/server/providers";
+import { chatSchemaFormat, videoQuestionsSchemaFormat } from "../mobile/server/schemas";
+import { judge } from "../mobile/evals/checks";
+import { russianCases } from "../mobile/evals/cases.ru";
+import { russianVideoCases } from "../mobile/evals/video.cases.ru";
 
 const port = Number(process.env.PORT ?? 4477);
 const native = "English", target = "Русский";
@@ -30,7 +33,7 @@ function keys() {
       raw = readFileSync(join("functions", ".secret.local"), "utf8").match(/^LLM_API_KEYS=(.*)$/m)?.[1];
     } catch {}
   const parsed = parseKeys(raw ?? "");
-  if (!parsed.openai) throw new Error("No OpenAI key found. Set LLM_API_KEYS, or add it to functions/.secret.local, and start the lab again.");
+  if (!parsed.openai) throw new Error("No OpenAI key found. Set LLM_API_KEYS, or add it to mobile/functions/.secret.local, and start the lab again.");
   return parsed;
 }
 
@@ -151,7 +154,7 @@ createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", `http://localhost:${port}`);
     if (request.method === "GET" && url.pathname === "/")
       // Read each time, so the page can be changed without starting again.
-      return send(response, 200, readFileSync(join("prompt-lab", "index.html"), "utf8"), "text/html");
+      return send(response, 200, readFileSync(join(__dirname, "index.html"), "utf8"), "text/html");
     if (request.method === "GET" && url.pathname === "/api/families")
       return send(response, 200, Object.entries(families).map(([id, family]) => ({ id, name: family.name, versions: family.versions, current: family.current, inputs: family.inputs })));
     if (request.method === "GET" && url.pathname === "/api/prompt") {
