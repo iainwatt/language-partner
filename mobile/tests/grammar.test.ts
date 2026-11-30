@@ -257,17 +257,18 @@ test("the Russian case topics are drills that say exactly what they practise", a
   assert.match(drill, /This is a grammar drill\. It drills one thing, given in the lesson data as "point"/);
   assert.match(drill, /never a sentence with a gap to fill.+No small talk, and no questions about the learner's own life/s);
   assert.match(drill, /TALLY: After every ten items/);
-  assert.match(drill, /Exercise:\n<the item in Русский>\n<its translation in English>\nHint: <a short hint in English/);
-  assert.match(drill, /HELP: Give plenty of help in English/);
-  // The help has a switch of its own. Without it the items stand alone, but
-  // what is explained is still in the learner's language.
+  // An item is in the language being learned, with its translation under it and nothing more.
+  assert.match(drill, /Exercise:\n<the item in Русский>\n<its translation in English>\nThe translation says what the item says and nothing more: no answer and no hint\./);
+  assert.doesNotMatch(drill, /Hint:/);
+  // The translation has a switch of its own. Without it the items stand
+  // alone, but what is explained is still in the learner's language.
   const bare = lesson({ grammarHelp: false });
-  assert.match(bare, /NO HELP: The learner has turned the help off.+The opening line, the reference and your few words on each answer stay in English/s);
-  assert.doesNotMatch(bare, /HELP: Give plenty|<its translation in English>|Hint: </);
+  assert.match(bare, /The learner has turned translations of the items off.+The opening line, the reference and your few words on each answer stay in English/s);
+  assert.doesNotMatch(bare, /<its translation in English>/);
   // Turning translations off in chats does not touch a drill: the help stays,
   // and the chat's own rule about writing in one language is not added.
   const chatOff = lesson({ translateReplies: { "ru-RU": false } });
-  assert.match(chatOff, /HELP: Give plenty of help in English/);
+  assert.match(chatOff, /<its translation in English>/);
   assert.doesNotMatch(chatOff, /TRANSLATIONS OFF/);
   // The older lessons keep their own way of running, on the same base prompt.
   const older = lesson({}, topics[0]);

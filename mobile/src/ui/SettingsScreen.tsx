@@ -86,9 +86,9 @@ export function SettingsScreen({ email, nativeLanguage, targetLanguage, targetLa
               <SettingsSwitch label={`Translate your partner’s ${targetLanguage} lines`} disabled={busy} value={translateReplies} onChange={onTranslateReplies} />
             } />
           </SettingsSection>
-          <SettingsSection title="Grammar drills" footer={`In a grammar drill, puts a translation and a hint in ${nativeLanguage} under each item, and says why an answer was wrong. The explanation of what a drill practises is always in ${nativeLanguage}.`}>
-            <SettingsRow title={`Help in ${nativeLanguage}`} trailing={
-              <SettingsSwitch label={`Help in ${nativeLanguage} in grammar drills`} disabled={busy} value={grammarHelp} onChange={onGrammarHelp} />
+          <SettingsSection title="Grammar drills" footer={`Puts a translation into ${nativeLanguage} under each item of a grammar drill. The reminder and explanations are always in ${nativeLanguage}, with the forms in ${targetLanguage}.`}>
+            <SettingsRow title="Translate drill items" trailing={
+              <SettingsSwitch label={`Translate grammar drill items into ${nativeLanguage}`} disabled={busy} value={grammarHelp} onChange={onGrammarHelp} />
             } />
           </SettingsSection>
           <SettingsSection title="Your data" footer={email
