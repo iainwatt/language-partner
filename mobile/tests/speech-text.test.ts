@@ -102,6 +102,9 @@ test("a grammar lesson's mixed lines are not read aloud, and of its opening only
   // Later in the lesson, Russian is read and a line that mixes the two is not.
   const later = "Почти правильно!\nM/N -у/-ю: брату\nExercise:\nКому вы пишете письма?\nWho do you write letters to?";
   assert.equal(spokenMessage(later, lesson), "Почти правильно!\n\nКому вы пишете письма?");
+  // The line above an item saying what it practises mixes the two languages, so it is not read.
+  const item = "Right.\nУ меня нет времени.\nNot having: нет + genitive, as in У меня нет книг.\nExercise:\nУ вас есть книги. А если их нет?\nYou have books. And if you have none?";
+  assert.equal(spokenMessage(item, lesson), "У меня нет времени.\n\nУ вас есть книги. А если их нет?");
   // Outside a lesson nothing changes: a mostly Russian line with a name in it is still read.
   assert.equal(spokenMessage("Как зовут Sabrina?\nя идти → я иду (present tense)", { target: "ru-RU", native: "en-US" }), "Как зовут Sabrina?\nя идти → я иду");
 });

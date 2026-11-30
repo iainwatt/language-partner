@@ -256,6 +256,10 @@ test("the Russian case topics are drills that say exactly what they practise", a
   assert.doesNotMatch(drill, /NOTE:|Set "meant"|"natural"/);
   assert.match(drill, /This is a grammar drill\. It drills one thing, given in the lesson data as "point"/);
   assert.match(drill, /never a sentence with a gap to fill.+No small talk, and no questions about the learner's own life/s);
+  // A drill stays on one pattern for several turns: nouns, then plurals, then adjectives.
+  assert.match(drill, /Each drill practises one pattern: stay on it for several turns, a few items with single nouns, then a few in the plural, then a few with adjectives/);
+  // Above every item, what it practises, with a model.
+  assert.match(drill, /Above every item put one line saying what it practises: the pattern in a few words of English, then a model of it in Русский/);
   assert.match(drill, /TALLY: After every ten items/);
   // An item is in the language being learned, with its translation under it and nothing more.
   assert.match(drill, /Exercise:\n<the item in Русский>\n<its translation in English>\nThe translation says what the item says and nothing more: no answer and no hint\./);

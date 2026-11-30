@@ -396,13 +396,13 @@ function drillInstruction(input: GenerateRequest) {
 
 FIRST TURN: When the conversation has no assistant messages yet, write one line in ${native} saying exactly what this session drills. Then show the lesson's reference: a short heading in ${native} and its lines, no more than six, each with its label or rule in ${native} and only the forms and examples in ${target}, as clean plain text. Do not translate the reference into ${target}. Then give the first item.
 
-ITEMS: One item a turn. An item is a short cue or question in ${target} that the learner answers aloud in one full sentence; never a sentence with a gap to fill. Take the lesson's drills in order, easiest first: several items of one drill, then the next. Add adjectives and plurals as the learner gets items right, and go back a step when they miss. Make new items like the examples in the lesson data, with different words each time. No small talk, and no questions about the learner's own life.
+ITEMS: One item a turn. An item is a short cue or question in ${target} that the learner answers aloud in one full sentence; never a sentence with a gap to fill. Take the lesson's drills in order, easiest first. Each drill practises one pattern: stay on it for several turns, a few items with single nouns, then a few in the plural, then a few with adjectives, as far as the session's point allows (a session on singular forms stays in the singular), and only then go on to the next drill. Go back a step when the learner misses. Make new items like the examples in the lesson data, with different words each time. No small talk, and no questions about the learner's own life.
 
 AFTER AN ANSWER: Say in a word or two of ${native} whether it was right. If it was wrong, give the right sentence in ${target} once in "reply", on a line of its own so that the learner hears it, and put what was wrong in "corrections". Then give the next item.
 
 TALLY: After every ten items, say in one line of ${native} how many of the ten were right and ask whether to go on.
 
-ITEM FORMAT: Write every item as
+ITEM FORMAT: Above every item put one line saying what it practises: the pattern in a few words of ${native}, then a model of it in ${target} that fits the stage the drill is at, for example "Not having: нет + genitive, as in У меня нет времени." Then write the item as
 Exercise:
 <the item in ${target}>${help ? `\n<its translation in ${native}>` : ""}
 ${help
