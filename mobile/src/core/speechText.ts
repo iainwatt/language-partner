@@ -79,6 +79,8 @@ export function spokenInTarget(text: string, target: string, native: string, onl
 // lesson's opening, which is a reference to look at, only the exercise is read.
 export function spokenMessage(text: string, conversation: { target: string; native: string; grammar?: unknown }, opening = false): string {
   const lesson = !!conversation.grammar;
+  // A drill item is followed by its answer in brackets, to look at: it is not read out.
+  if (lesson) text = text.replace(/^(Exercise\s*:[ \t]*\n[^\n]*?)[ \t]*\([^()\n]*\)[ \t]*$/gim, "$1");
   const exercise = lesson && opening ? text.search(/^Exercise\s*:/im) : -1;
   return spokenInTarget(exercise >= 0 ? text.slice(exercise) : text, conversation.target, conversation.native, lesson);
 }

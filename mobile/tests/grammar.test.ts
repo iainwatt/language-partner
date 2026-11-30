@@ -268,8 +268,8 @@ test("the Russian case topics are drills that say exactly what they practise", a
   // Above every item, what it practises, with a model.
   assert.match(drill, /Above every item put one line saying what it practises: the pattern in a few words of English, then a model of it in Русский/);
   assert.match(drill, /TALLY: After every ten items/);
-  // An item is in the language being learned, with its translation under it and nothing more.
-  assert.match(drill, /Exercise:\n<the item in Русский>\n<its translation in English>\nThe translation says what the item says and nothing more: no answer and no hint\./);
+  // An item is in the language being learned with its answer in brackets after it, and its translation under it.
+  assert.match(drill, /Exercise:\n<the item in Русский> \(<its answer in Русский>\)\n<its translation in English>\nThe translation says what the item says and nothing more: it does not translate the answer\./);
   assert.doesNotMatch(drill, /Hint:/);
   // The translation has a switch of its own. Without it the items stand
   // alone, but what is explained is still in the learner's language.

@@ -404,9 +404,9 @@ TALLY: After every ten items, say in one line of ${native} how many of the ten w
 
 ITEM FORMAT: Above every item put one line saying what it practises: the pattern in a few words of ${native}, then a model of it in ${target} that fits the stage the drill is at, for example "Not having: нет + genitive, as in У меня нет времени." Then write the item as
 Exercise:
-<the item in ${target}>${help ? `\n<its translation in ${native}>` : ""}
+<the item in ${target}> (<its answer in ${target}>)${help ? `\n<its translation in ${native}>` : ""}
 ${help
-    ? `The translation says what the item says and nothing more: no answer and no hint.`
+    ? `The translation says what the item says and nothing more: it does not translate the answer.`
     : `The learner has turned translations of the items off: give each item in ${target} alone. The opening line, the reminder and your few words on each answer stay in ${native}.`}
 End the turn after the item so the learner can respond.
 
