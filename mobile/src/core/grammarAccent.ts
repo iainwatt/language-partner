@@ -31,6 +31,10 @@ const suffixesByTopic: Record<string, string[]> = {
   ],
   "instrumental-singular": ["ью", "ой", "ей", "ым", "им", "ом", "ем"],
   "instrumental-plural": ["ьями", "ами", "ями", "ыми", "ими"],
+  // The plural endings that are the same for every gender. The other case
+  // topics have endings too short or too varied to pick out safely.
+  "dative-plural": ["ьям", "ам", "ям", "ым", "им"],
+  "prepositional-plural": ["ьях", "ах", "ях", "ых", "их"],
 };
 
 function mergeRanges(ranges: TextAccentRange[]): TextAccentRange[] {

@@ -1,4 +1,5 @@
 import { languageStarterTopics } from "./grammarCurricula";
+import { russianCaseTopics } from "./grammarRussianCases";
 import { z } from "zod";
 import {
   documentIdSchema,
@@ -393,6 +394,8 @@ PROMPTING GUIDE
 Begin with predictable -ами/-ями forms and familiar с phrases. Add adjectives, softer stems, pronouns and governed verbs gradually. Ask one task at a time. If the learner produces singular forms, restate the plural subject or cue clearly; if they are accurate, combine multiple instrumental phrases in one answer.`,
     order: 50,
   },
+  // Dative, genitive, prepositional and accusative: forms, uses, verbs of motion and mixed practice.
+  ...russianCaseTopics,
 ] as const;
 
 export function bundledGrammarTopics(language: string): GrammarTopic[] {

@@ -92,3 +92,16 @@ test("spokenMessage speaks only the partner's reply and never reads corrections 
     "Привет!",
   );
 });
+
+test("a grammar lesson's mixed lines are not read aloud, and of its opening only the exercise is", async () => {
+  const { spokenMessage } = await import("../src/core/speechText");
+  const lesson = { target: "ru-RU", native: "en-US", grammar: {} };
+  const opening = "Dative singular\n• M/N -у/-ю: брату, учителю, окну, морю.\n• Pronouns: мне, тебе, ему.\nновому другу · младшей сестре\n\nExercise:\nКому вы чаще всего звоните? Выберите: мама (mum), брат (brother) или подруга (friend).\nWho do you call most often? Choose: mum, brother or friend.";
+  // The reference is for looking at; the question is said, without its English.
+  assert.equal(spokenMessage(opening, lesson, true), "Кому вы чаще всего звоните? Выберите: мама, брат или подруга.");
+  // Later in the lesson, Russian is read and a line that mixes the two is not.
+  const later = "Почти правильно!\nM/N -у/-ю: брату\nExercise:\nКому вы пишете письма?\nWho do you write letters to?";
+  assert.equal(spokenMessage(later, lesson), "Почти правильно!\n\nКому вы пишете письма?");
+  // Outside a lesson nothing changes: a mostly Russian line with a name in it is still read.
+  assert.equal(spokenMessage("Как зовут Sabrina?\nя идти → я иду (present tense)", { target: "ru-RU", native: "en-US" }), "Как зовут Sabrina?\nя идти → я иду");
+});

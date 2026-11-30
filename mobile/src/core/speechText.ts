@@ -55,7 +55,10 @@ const lettersOf: Record<string, RegExp> = {
 // borrowed word inside a line of the language being learned stays. This can
 // only be told apart where the two languages are written differently; where
 // they share a script the text is spoken as it is.
-export function spokenInTarget(text: string, target: string, native: string): string {
+// With `only`, a line with any words of the learner's language in it is left
+// out whole, however much of the other it holds: a line that mixes the two,
+// read by one voice, is the thing to avoid.
+export function spokenInTarget(text: string, target: string, native: string, only = false): string {
   const wanted = lettersOf[writingSystem(target)], own = lettersOf[writingSystem(native)];
   if (!wanted || !own || writingSystem(target) === writingSystem(native)) return text;
   const count = (part: string, letters: RegExp) => part.match(letters)?.length ?? 0;
@@ -63,7 +66,7 @@ export function spokenInTarget(text: string, target: string, native: string): st
     .split("\n")
     .map((line) => {
       const kept = line.replace(/\s*[(（][^()（）]*[)）]/g, (aside) => (count(aside, own) > 0 && count(aside, wanted) === 0 ? "" : aside));
-      return count(kept, own) > count(kept, wanted) ? "" : kept;
+      return count(kept, own) > count(kept, wanted) || (only && count(kept, own) >= 2) ? "" : kept;
     })
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
@@ -71,5 +74,11 @@ export function spokenInTarget(text: string, target: string, native: string): st
 }
 
 // Only the partner's reply is spoken aloud; corrections and translations stay on screen only.
-export const spokenMessage = (text: string, languages: { target: string; native: string }) =>
-  spokenInTarget(text, languages.target, languages.native);
+// A grammar lesson explains in the learner's language with examples in the
+// other, so there a line that mixes the two is not read at all, and of the
+// lesson's opening, which is a reference to look at, only the exercise is read.
+export function spokenMessage(text: string, conversation: { target: string; native: string; grammar?: unknown }, opening = false): string {
+  const lesson = !!conversation.grammar;
+  const exercise = lesson && opening ? text.search(/^Exercise\s*:/im) : -1;
+  return spokenInTarget(exercise >= 0 ? text.slice(exercise) : text, conversation.target, conversation.native, lesson);
+}

@@ -1046,7 +1046,7 @@ function LanguagePartner() {
     }));
     setNotice("");
     if (openingSettings.autoSpeak)
-      await audio.play("chat", spokenMessage(answer, next), next.target);
+      await audio.play("chat", spokenMessage(answer, next, true), next.target);
   }
   async function openConversation(id: string) {
     preserveTranscriptPosition.current = false;
@@ -1492,7 +1492,7 @@ function LanguagePartner() {
                         onPress={() =>
                           void audio.play(
                             "chat",
-                            spokenMessage(message.text, conversation),
+                            spokenMessage(message.text, conversation, conversation.messages[0]?.id === message.id),
                             conversation.target,
                           )
                         }

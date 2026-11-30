@@ -72,8 +72,30 @@ test("Russian has the complete language-specific grammar curriculum", () => {
       "Verb Aspects (Perfective/Imperfective)",
       "Instrumental Case (Singular)",
       "Instrumental Case (Plural)",
+      "Dative Case (Singular)",
+      "Dative Case (Plural)",
+      "Dative Case (Key Situations)",
+      "Dative Case with Verbs of Motion",
+      "Dative Case (General Practice)",
+      "Genitive Case (Singular)",
+      "Genitive Case (Plural)",
+      "Genitive Case (Key Situations)",
+      "Genitive Case with Verbs of Motion",
+      "Genitive Case (General Practice)",
+      "Prepositional Case (Singular)",
+      "Prepositional Case (Plural)",
+      "Prepositional Case (Key Situations)",
+      "Prepositional Case (General Practice)",
+      "Accusative Case (Singular)",
+      "Accusative Case (Plural)",
+      "Accusative Case (Key Situations)",
+      "Accusative Case with Verbs of Motion",
+      "Accusative Case (General Practice)",
     ],
   );
+  // Each has an id of its own, and they come in the order given.
+  assert.equal(new Set(topics.map(({ id }) => id)).size, topics.length);
+  assert.deepEqual(topics.map(({ order }) => order), [...topics.map(({ order }) => order)].sort((a, b) => a - b));
   for (const topic of topics) {
     assert.ok(topic.reminder.length > 0);
     assert.ok(topic.reminder.length <= 2000);
@@ -188,4 +210,32 @@ test("translations default to on only across writing systems, and the learner's 
   assert.doesNotMatch(await instruction({ ...base, target: "ru-RU" }), /TRANSLATIONS OFF/);
   assert.match(await instruction({ ...chosen, target: "ru-RU" }), /TRANSLATIONS OFF/);
   assert.doesNotMatch(await instruction({ ...chosen, target: "es-ES" }), /TRANSLATIONS OFF/);
+});
+
+test("the Russian case topics explain in English, keep to the pattern, and cover what was asked for", () => {
+  const topics = bundledGrammarTopics("ru-RU");
+  const cases = topics.filter(({ id }) => /^(dative|genitive|prepositional|accusative)-/.test(id));
+  assert.equal(cases.length, 19);
+  for (const topic of cases) {
+    // A short card: a few lines, never a page.
+    assert.ok(topic.reminder.split("\n").length <= 7, topic.id);
+    assert.ok(topic.reminder.length <= 420, topic.id);
+    // The reference is brief, in English, with two exercises in the bilingual format.
+    const reference = topic.prompt.split("FIRST ASSISTANT TURN — COMPACT REFERENCE")[1].split("INITIAL EXERCISE EXAMPLES")[0];
+    assert.ok(reference.split("\n").filter((line) => line.startsWith("• ")).length <= 5, topic.id);
+    assert.match(reference, /Write all headings, labels and rule explanations in English/);
+    assert.equal(topic.prompt.match(/^Exercise:$/gm)?.length, 2, topic.id);
+    assert.ok(topic.prompt.length <= 4500, topic.id);
+  }
+  const prompt = (id: string) => topics.find((topic) => topic.id === id)!.prompt;
+  // The verbs of motion topics hold what the ticket listed for each case.
+  assert.match(prompt("dative-motion"), /к\/ко \+ dative.+under|к\/ко \+ dative/s);
+  for (const part of ["к врачу", "к дому", "подойти к окну", "прийти в офис"]) assert.ok(prompt("dative-motion").includes(part), part);
+  for (const part of ["до парка", "из магазина", "с работы", "с концерта", "от врача", "выйти из дома", "отойти от стола", "уехать из города"]) assert.ok(prompt("genitive-motion").includes(part), part);
+  for (const part of ["в магазин", "в Лондон", "на работу", "на концерт", "на вокзал", "через улицу", "прийти в офис", "войти в комнату"]) assert.ok(prompt("accusative-motion").includes(part), part);
+  // The situations topics leave verbs of motion to those.
+  for (const id of ["dative-uses", "genitive-uses", "accusative-uses"]) assert.match(prompt(id), /apart from verbs of motion/);
+  // Endings that are the same for every gender are picked out on the card.
+  assert.deepEqual(accentedText("новым друзьям · маленьким детям", "dative-plural"), ["ым", "ьям", "им", "ям"]);
+  assert.deepEqual(accentedText("в больших городах", "prepositional-plural"), ["их", "ах"]);
 });
