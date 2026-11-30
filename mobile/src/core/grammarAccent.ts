@@ -1,3 +1,4 @@
+import { itemStart } from "./drills";
 export type TextAccentRange = { start: number; end: number };
 
 const cyrillicWord = /[А-Яа-яЁё]+/gu;
@@ -57,10 +58,13 @@ export function grammarAccentRanges(
   text: string,
   topicId: string,
   guideOnly = false,
+  // A drill whose item has no label: the item is the last block of the text.
+  drill = false,
 ): TextAccentRange[] {
-  const exerciseStart = guideOnly
+  const labelled = guideOnly
     ? text.search(/^Exercise\s*:/im)
     : -1;
+  const exerciseStart = labelled < 0 && guideOnly && drill ? itemStart(text) : labelled;
   const limit = exerciseStart >= 0 ? exerciseStart : text.length;
   const ranges: TextAccentRange[] = [];
   const suffixes = suffixesByTopic[topicId];

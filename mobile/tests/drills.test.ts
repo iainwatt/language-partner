@@ -52,9 +52,9 @@ test("a drill's items are written for it: sentences with the words to change in 
 
 test("the coach of a drill marks the answer and names the next item, which is shown as it was written", async () => {
   // What the learner sees: what the item practises when that changes, the answer in brackets, the translation unless it is off.
-  assert.equal(itemBlock(friend, undefined, true), "With: с + instrumental\nExercise:\nЯ хожу в кино с (старый друг). (со старым другом)\nI go to the cinema with an old friend.");
-  assert.equal(itemBlock(guys, friend, true), "Exercise:\nТы учился с (эти ребята). (с этими ребятами)\nYou studied with these guys.");
-  assert.equal(itemBlock(pen, guys, false), "Tool\nExercise:\nОна пишет (красная ручка). (красной ручкой)");
+  assert.equal(itemBlock(friend, undefined, true), "With: с + instrumental\nЯ хожу в кино с (старый друг).\nI go to the cinema with an old friend.");
+  assert.equal(itemBlock(guys, friend, true), "Ты учился с (эти ребята).\nYou studied with these guys.");
+  assert.equal(itemBlock(pen, guys, false), "Tool\nОна пишет (красная ручка).");
 
   const request = (messages: object[], drill: object, extra: object = {}) => llmRequestSchema.parse({ action: "generate", settings: { ...settings, ...extra }, messages, grammar: grammarPracticeSchema.parse(topic), drill });
   const opening = request([turn("Start")], { next: { ...friend, number: 1 } });
@@ -68,8 +68,10 @@ test("the coach of a drill marks the answer and names the next item, which is sh
   assert.equal(opened.text, `This session drills the instrumental.\n\nCase Endings\n\n${itemBlock(friend, undefined, true)}`);
   assert.equal(opened.question, 1);
   // Of the opening only the sentence is read out: not its answer, and not the translation.
-  const chat = { target: "ru-RU", native: "en-US", grammar: {} };
+  const chat = { target: "ru-RU", native: "en-US", grammar: { point: "x" } };
   assert.equal(spokenMessage(opened.text, chat, true), "Я хожу в кино с (старый друг).");
+  // In a later turn too: the coach's word in the learner's language is not read, the sentence is.
+  assert.equal(spokenMessage("Not quite.\nЯ хожу в кино со старым другом.\n\nTool\nОна пишет (красная ручка).\nShe writes with a red pen.", chat), "Я хожу в кино со старым другом.\n\nОна пишет (красная ручка).");
 
   const later = request([turn("Start"), turn(opened.text, "assistant"), turn("Я хожу в кино со старым другом")], { current: { ...friend, number: 1 }, next: { ...guys, number: 2 } }, { grammarHelp: false });
   const second = chatInstruction(later as any);
@@ -77,9 +79,9 @@ test("the coach of a drill marks the answer and names the next item, which is sh
   assert.match(second, /2 once they have had a go at the one in front of them, right or wrong; 1 again if they asked about it/);
   const reply = (question: number | null) => executeLlm(later as any, { openai: "test-secret" }, answering(JSON.stringify({ reply: "Right.", corrections: [], misheard: [], speaker: null, question }))) as Promise<any>;
   // The next item, without its heading (the same use) and without a translation (turned off).
-  assert.deepEqual(await reply(2), { text: "Right.\n\nExercise:\nТы учился с (эти ребята). (с этими ребятами)", question: 2 });
+  assert.deepEqual(await reply(2), { text: "Right.\n\nТы учился с (эти ребята).", question: 2 });
   // The same item again, or none.
-  assert.deepEqual(await reply(1), { text: "Right.\n\nWith: с + instrumental\nExercise:\nЯ хожу в кино с (старый друг). (со старым другом)", question: 1 });
+  assert.deepEqual(await reply(1), { text: "Right.\n\nWith: с + instrumental\nЯ хожу в кино с (старый друг).", question: 1 });
   assert.deepEqual(await reply(null), { text: "Right." });
   assert.deepEqual(await reply(7), { text: "Right." });
 

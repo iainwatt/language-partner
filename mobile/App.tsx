@@ -1472,6 +1472,7 @@ function LanguagePartner() {
                               message.text,
                               conversation.grammar.id,
                               true,
+                              !!conversation.grammar.point,
                             )
                           : undefined
                       }

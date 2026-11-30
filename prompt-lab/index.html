@@ -206,7 +206,7 @@ function show(index, result) {
     const uses = [...new Set(result.items.map((item) => item.use))];
     out.innerHTML = `
       <h3>${result.items.length} items over ${uses.length} uses · ${result.dropped.length} of the ${result.written} written dropped${result.given ? ` · ${result.items.filter((item) => item.word).length} built around one of the ${result.given} saved words` : ""}</h3>
-      <ol>${result.items.map((item) => `<li>${item.shown.startsWith("Exercise:") ? "" : `<div class="tr"><b>${escape(item.use)}</b></div>`}
+      <ol>${result.items.map((item) => `<li>${item.use && item.shown.startsWith(item.use + "\n") ? `<div class="tr"><b>${escape(item.use)}</b></div>` : ""}
         <div class="q">${escape(item.sentence)} <span class="tr">(${escape(item.answer)})</span></div>
         <div class="spoken">${escape(item.said)}</div><div class="tr">${escape(item.translation)}</div>${item.word ? `<div class="hint"><b>saved word:</b> ${escape(item.word)}</div>` : ""}</li>`).join("")}</ol>
       ${result.dropped.length ? `<h3>Dropped: nothing in brackets, nothing to change, or a repeat</h3><ul>${result.dropped.map((line) => `<li>${escape(line)}</li>`).join("")}</ul>` : ""}

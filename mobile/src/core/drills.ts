@@ -68,15 +68,22 @@ export function soundItems(written: unknown, unchangedAllowed = false): DrillIte
 }
 
 // An item as the learner sees it: what it practises, when that has changed
-// since the item before, then the sentence with its answer in brackets after
-// it, and under it the translation unless the learner has turned that off.
+// since the item before, then the sentence, and under it the translation
+// unless the learner has turned that off. It is one block with no empty line
+// in it, set off from the coach's words by one: that is how it is found again.
 export function itemBlock(item: DrillItem, before: DrillItem | undefined, help: boolean): string {
   return [
     ...(item.use && item.use !== before?.use ? [item.use] : []),
-    "Exercise:",
-    `${item.sentence} (${item.answer})`,
+    item.sentence,
     ...(help && item.translation ? [item.translation] : []),
   ].join("\n");
+}
+
+// Where the item starts in a turn of a drill whose items are written: after
+// the last empty line. The whole turn when there is none.
+export function itemStart(text: string): number {
+  const at = text.trimEnd().lastIndexOf("\n\n");
+  return at < 0 ? 0 : at + 2;
 }
 
 // The saved words a drill's writer is given to build items around: nouns and

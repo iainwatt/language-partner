@@ -1,3 +1,4 @@
+import { itemStart } from "./drills";
 import { writingSystem } from "./domain";
 
 // Prepare a separate spoken copy. Displayed messages, selections and saved words
@@ -81,6 +82,8 @@ export function spokenMessage(text: string, conversation: { target: string; nati
   const lesson = !!conversation.grammar;
   // A drill item is followed by its answer in brackets, to look at: it is not read out.
   if (lesson) text = text.replace(/^(Exercise\s*:[ \t]*\n[^\n]*?)[ \t]*\([^()\n]*\)[ \t]*$/gim, "$1");
-  const exercise = lesson && opening ? text.search(/^Exercise\s*:/im) : -1;
+  // An item written ahead for a drill has no label: it is the last block of the opening.
+  const labelled = lesson && opening ? text.search(/^Exercise\s*:/im) : -1;
+  const exercise = labelled < 0 && lesson && opening && (conversation.grammar as { point?: string }).point ? itemStart(text) : labelled;
   return spokenInTarget(exercise >= 0 ? text.slice(exercise) : text, conversation.target, conversation.native, lesson);
 }
