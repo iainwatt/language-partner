@@ -1,3 +1,4 @@
+import { knownTags, type Tag } from "../core/tags";
 import type { RoleplayPractice } from "../core/roleplayTypes";
 import { httpsCallable } from "firebase/functions";
 import { demoReply, demoTranslation } from "../core/demo";
@@ -281,6 +282,19 @@ export async function translateNatural(
   return call<{ text: string; literal?: string }>({
     action: "translate", natural: true, trackPractice: true, text, source, target, context: chatTurns(context, 8), settings,
   });
+}
+// What each of some saved words is, and the form it is in, as tags: one list
+// for each word, or null for a word the answer left out.
+export async function tagWords(
+  entries: { phrase: string; meaning: string; example?: { text: string } }[],
+  settings: Settings,
+): Promise<(Tag[] | null)[]> {
+  if (settings.mode !== "api" || !entries.length) return entries.map(() => null);
+  const found = (await call<{ tags?: (string[] | null)[] }>({
+    action: "tags", settings,
+    items: entries.slice(0, 30).map((entry) => ({ phrase: entry.phrase.slice(0, 600), meaning: entry.meaning.slice(0, 2000), ...(entry.example ? { sentence: entry.example.text.slice(0, 600) } : {}) })),
+  }, writerTimeout)).tags ?? [];
+  return entries.map((_, index) => (Array.isArray(found[index]) ? knownTags(found[index]) : null));
 }
 // After a phrase is saved: is there a more natural way to say it?
 export async function reviewPhrase(

@@ -19,6 +19,7 @@ import { translatePromptV0 } from "./translate.v0";
 import { translatePromptV1 } from "./translate.v1";
 import { reviewPromptV0 } from "./review.v0";
 import { reviewPromptV1 } from "./review.v1";
+import { tagsPromptV0 } from "./tags.v0";
 import { annotateV0 } from "./annotate.v0";
 import { annotateV1 } from "./annotate.v1";
 import { annotateV2 } from "./annotate.v2";
@@ -118,3 +119,8 @@ export const translatePrompt = translatePrompts[translatePromptVersion];
 export const reviewPrompts = { v0: reviewPromptV0, v1: reviewPromptV1 };
 export const reviewPromptVersion: keyof typeof reviewPrompts = "v1";
 export const reviewPrompt = reviewPrompts[reviewPromptVersion];
+
+// What each saved word is and the form it is in, as tags from a fixed list.
+export const tagsPrompts = { v0: tagsPromptV0 };
+export const tagsPromptVersion: keyof typeof tagsPrompts = "v0";
+export const tagsPrompt = tagsPrompts[tagsPromptVersion];
