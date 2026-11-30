@@ -17,6 +17,7 @@ import { practiceContextSchema } from "../src/core/practiceContext";
 import { shownHints, transcriptLimit, videoPracticeSchema, wordsByQuestion } from "../src/core/videos";
 export { shownHints, wordsByQuestion };
 import { grammarPracticeSchema } from "../src/core/grammar";
+import { allTags, knownTags, type Tag } from "../src/core/tags";
 import {
   annotatePrompt,
   annotatePrompts,
@@ -27,6 +28,7 @@ import {
   restsPrompt,
   restsPromptVersion,
   reviewPrompt,
+  tagsPrompt,
   scriptPrompt,
   stepPrompt,
   stepPromptVersion,
@@ -44,6 +46,7 @@ import {
   videoQuestionsSchemaFormat,
   restsSchemaFormat,
   reviewSchemaFormat,
+  wordTagsSchemaFormat,
   stressSchemaFormat,
 } from "./schemas";
 import { applyWordCases, applyWordStress, scriptCases, scriptWordSpans } from "../src/core/script";
@@ -207,6 +210,18 @@ export const llmRequestSchema = z.discriminatedUnion("action", [
     text: z.string().max(16000).default(""),
   }).refine((input) => (input.step === "write" ? !!input.outline : input.step === "rests" ? input.sentences.length > 0 : !!input.text.trim() && (input.step !== "meanings" || input.phrases.length > 0)), {
     message: "This script step is missing what it works from.",
+  }),
+  z.object({
+    // What each of some saved words is, and the form it is in, as tags.
+    action: z.literal("tags"),
+    conversationSessionId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/).optional(),
+    trackPractice: z.boolean().optional(),
+    settings,
+    items: z.array(z.object({
+      phrase: z.string().trim().min(1).max(600),
+      meaning: z.string().max(2000),
+      sentence: z.string().max(600).optional(),
+    })).min(1).max(30),
   }),
   z.object({
     // A check, after saving, that a phrase is what a native speaker would say.
@@ -698,6 +713,28 @@ export async function executeLlm(
     return { text: raw.trim() };
   }
   const speaker = input.settings.speaker ? (input.settings.speaker === "male" ? "a man" : "a woman") : undefined;
+  if (input.action === "tags") {
+    const answer = await generate(
+      input.settings,
+      [{ role: "user", text: JSON.stringify({ tags: allTags, items: input.items.map((item, index) => ({ number: index + 1, phrase: item.phrase, meaning: item.meaning, ...(item.sentence ? { sentence: item.sentence } : {}) })) }) }],
+      tagsPrompt(languageName(input.settings.native), languageName(input.settings.target)),
+      keys,
+      transport,
+      observeUsage,
+      modelOptions("tags", input.settings.model, undefined, { format: wordTagsSchemaFormat(allTags) }),
+    );
+    // One list for each item, in order. An item the answer leaves out stays
+    // untagged (null), to be asked about again; only tags from the list are kept.
+    const tags: (Tag[] | null)[] = input.items.map(() => null);
+    try {
+      const parsed = JSON.parse(answer.trim()) as { items?: { number?: unknown; tags?: unknown }[] };
+      for (const item of Array.isArray(parsed.items) ? parsed.items : [])
+        if (typeof item?.number === "number" && item.number >= 1 && item.number <= tags.length) tags[item.number - 1] = knownTags(item.tags);
+    } catch {
+      throw new Error("The words could not be tagged. Please try again.");
+    }
+    return { tags };
+  }
   if (input.action === "review") {
     const verdict = await generate(
       input.settings,
