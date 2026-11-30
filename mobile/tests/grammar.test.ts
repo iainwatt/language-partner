@@ -225,8 +225,12 @@ test("the Russian case topics are drills that say exactly what they practise", a
     // The exact thing drilled, a reference of at most five lines, several kinds of item each with an example, and the one mistake to correct.
     assert.ok(topic.point && topic.point.length <= 320, topic.id);
     assert.ok(topic.prompt.startsWith(`WHAT THIS SESSION DRILLS\n${topic.point}`), topic.id);
-    const reference = topic.prompt.split("REFERENCE FOR THE FIRST TURN")[1].split("DRILLS, EASIEST FIRST")[0];
-    assert.ok(reference.split("\n").filter((line) => line.startsWith("• ")).length <= 5, topic.id);
+    const reference = topic.prompt.split("\nREMINDER\n")[1].split("DRILLS, EASIEST FIRST")[0];
+    const lines = reference.split("\n").filter((line) => line.startsWith("• "));
+    // A session on the endings has them as its reference; any other opens with the case's endings in one line.
+    const onEndings = /-(singular|plural)$/.test(topic.id);
+    assert.equal(lines[0].startsWith("• Endings: "), !onEndings, topic.id);
+    assert.ok(lines.length <= (onEndings ? 5 : 6), topic.id);
     const items = topic.prompt.match(/^Item: .+\nAnswer: .+$/gm) ?? [];
     assert.ok(items.length >= 4 && items.length <= 5, topic.id);
     // An item is something to answer aloud, never a sentence with a gap.
@@ -250,7 +254,7 @@ test("the Russian case topics are drills that say exactly what they practise", a
   const drill = lesson();
   assert.match(drill, /^You are a warm language coach running a focused grammar practice session for a learner of Русский whose own language is English\. Speak to the learner in English/);
   assert.match(drill, /Only the forms, the examples and the items the learner must answer are in Русский/);
-  assert.match(drill, /Do not translate the reference into Русский/);
+  assert.match(drill, /Do not translate the reminder into Русский/);
   assert.match(drill, /CORRECTIONS: Correct only the exact thing this session is practising, and nothing else\. Correct it only when there is no doubt the learner got it wrong/);
   // No note of what the learner meant, and no whole-sentence rewrite.
   assert.doesNotMatch(drill, /NOTE:|Set "meant"|"natural"/);
@@ -267,7 +271,7 @@ test("the Russian case topics are drills that say exactly what they practise", a
   // The translation has a switch of its own. Without it the items stand
   // alone, but what is explained is still in the learner's language.
   const bare = lesson({ grammarHelp: false });
-  assert.match(bare, /The learner has turned translations of the items off.+The opening line, the reference and your few words on each answer stay in English/s);
+  assert.match(bare, /The learner has turned translations of the items off.+The opening line, the reminder and your few words on each answer stay in English/s);
   assert.doesNotMatch(bare, /<its translation in English>/);
   // Turning translations off in chats does not touch a drill: the help stays,
   // and the chat's own rule about writing in one language is not added.

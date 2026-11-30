@@ -27,12 +27,26 @@ type CaseTopic = {
   order: number;
 };
 
+// The endings of each case in one line. A session on the endings themselves
+// has them as its reference already; the others (uses, motion, mixed practice)
+// open with this line as a reminder.
+const endings: Record<string, string> = {
+  dative: "Endings: sg M/N -у/-ю, F -е, adj -ому/-ему, -ой/-ей · pl -ам/-ям, adj -ым/-им.",
+  genitive: "Endings: sg M/N -а/-я, F -ы/-и, adj -ого/-его, -ой/-ей · pl -ов/-ев, -ей or none, adj -ых/-их.",
+  prepositional: "Endings: sg -е (-ия/-ие → -ии), adj -ом/-ем, -ой/-ей · pl -ах/-ях, adj -ых/-их.",
+  accusative: "Endings: sg F -у/-ю, adj -ую/-юю; M/N unchanged, M animate as genitive -а/-я · pl unchanged, animate as genitive.",
+};
+export function endingsFor(id: string): string | undefined {
+  return /-(singular|plural)$/.test(id) ? undefined : endings[id.split("-")[0]];
+}
+
 function prompt(topic: CaseTopic): string {
+  const reminder = endingsFor(topic.id);
   return `WHAT THIS SESSION DRILLS
 ${topic.point}
 
-REFERENCE FOR THE FIRST TURN
-${topic.reference.map((line) => `• ${line}`).join("\n")}
+REMINDER
+${[...(reminder ? [reminder] : []), ...topic.reference].map((line) => `• ${line}`).join("\n")}
 
 DRILLS, EASIEST FIRST
 ${topic.drills.map((drill, index) => `${index + 1}. ${drill.name}. ${drill.how}\nItem: ${drill.item}\nAnswer: ${drill.answer}`).join("\n")}
