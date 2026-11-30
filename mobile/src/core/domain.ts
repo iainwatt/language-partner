@@ -126,6 +126,8 @@ export const conversationSchema = z.object({
     words: z.array(z.object({ phrase: z.string().max(300), meaning: z.string().max(300) })).max(10),
     found: z.array(z.string().max(300)).max(10),
     shown: z.boolean().optional(),
+    // Phrases of earlier rounds on the same batch, not to be given again.
+    done: z.array(z.string().max(300)).max(300).optional(),
   }).optional(),
   // For a video's discussion: questions prepared from the sentences its saved
   // words came from, one for each word, and from other lines of the video when

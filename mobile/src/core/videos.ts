@@ -348,17 +348,30 @@ export const questionsDone = (conversation: Conversation) => {
 // only. Up to ten are chosen: the learner's own saved phrases before the
 // teacher's suggestions, and shorter before longer.
 export const recallLimit = 10;
-export function recallWords(conversation: Conversation, saved: string[]): { phrase: string; meaning: string }[] {
+export function recallWords(conversation: Conversation, saved: string[], done: string[] = []): { phrase: string; meaning: string }[] {
   const plain = (text: string) => ` ${text.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
   const mine = saved.map(plain).filter((phrase) => phrase.trim());
   const own = (phrase: string) => mine.some((had) => plain(phrase).includes(had) || had.includes(plain(phrase)));
   const hints = coachQuestionsOf(conversation).flatMap((question) => question.hints)
     .map((hint) => ({ phrase: hint.phrase.trim(), meaning: hint.meaning.trim() }))
-    .filter((hint, index, all) => hint.phrase && hint.meaning && all.findIndex((other) => plain(other.phrase) === plain(hint.phrase)) === index);
+    .filter((hint, index, all) => hint.phrase && hint.meaning && all.findIndex((other) => plain(other.phrase) === plain(hint.phrase)) === index)
+    // A further round takes up where the last left off.
+    .filter((hint) => !done.some((had) => plain(had) === plain(hint.phrase)));
   return hints
     .sort((a, b) => Number(own(b.phrase)) - Number(own(a.phrase)) || a.phrase.length - b.phrase.length)
     .slice(0, recallLimit);
 }
+// A further round on the same batch: the next phrases, none of them given
+// before. The discussion as it is when there are no more.
+export function withMoreToRecall(conversation: Conversation, saved: string[]): Conversation {
+  if (!conversation.recall) return conversation;
+  const done = [...(conversation.recall.done ?? []), ...conversation.recall.words.map((word) => word.phrase)];
+  const words = recallWords(conversation, saved, done);
+  return words.length ? { ...conversation, recall: { words, found: [], done } } : conversation;
+}
+// How many phrases of the batch have not been in a round yet.
+export const moreToRecall = (conversation: Conversation, saved: string[]) =>
+  !!conversation.recall && withMoreToRecall(conversation, saved) !== conversation;
 // The phrases of a recall round the learner has yet to use.
 export const recallLeft = (conversation: Conversation) =>
   (conversation.recall?.words ?? []).filter((word) => !conversation.recall!.found.includes(word.phrase));

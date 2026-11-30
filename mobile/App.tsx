@@ -106,7 +106,7 @@ import { defaultReadingSpeed, meaningKey, restKey } from "./src/core/practice";
 import { PracticeScreen } from "./src/ui/PracticeScreen";
 import { VideoScreen, VideosScreen } from "./src/ui/VideoScreen";
 import { removeVideo, useAdmin, useVideos } from "./src/services/videos";
-import { addedToday, allCoachQuestionsOf, askedNumbers, coachHints, coachQuestionsOf, questionProgress, questionsDone, recallLeft, recallWords, sessionOf, withNextSession, lineWith, readHint, withHintSaved, withQuestionAsked, linksPerDay, linkVideoEntries, makeVideoConversation, savedFromLink, videoContext, videoContextId, youtubeId, type Video } from "./src/core/videos";
+import { addedToday, allCoachQuestionsOf, askedNumbers, coachHints, coachQuestionsOf, questionProgress, questionsDone, moreToRecall, recallLeft, recallWords, withMoreToRecall, sessionOf, withNextSession, lineWith, readHint, withHintSaved, withQuestionAsked, linksPerDay, linkVideoEntries, makeVideoConversation, savedFromLink, videoContext, videoContextId, youtubeId, type Video } from "./src/core/videos";
 import { RecordScreen } from "./src/ui/RecordScreen";
 import { ReadingScreen, type ReadingSource } from "./src/ui/ReadingScreen";
 import { saveReading, useReadings } from "./src/services/readings";
@@ -717,7 +717,7 @@ function LanguagePartner() {
       const left = recallLeft(conversation);
       const said = messages.filter((message) => message.role === "user").at(-1)?.text ?? "";
       const using = conversation.recall && left.length
-        ? recalledPhrases(said, left.map((word) => word.phrase), settings).catch(() => [] as number[])
+        ? recalledPhrases(said, left.map((word) => word.phrase), settings).catch(() => null)
         : undefined;
       // This turn answers the last question of the batch: the recall round begins after the reply.
       const finishing = !conversation.recall && questionsDone(conversation);
@@ -766,7 +766,10 @@ function LanguagePartner() {
       if (asked)
         await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id !== conversation.id ? item : withQuestionAsked(item, number!))) }));
       // Phrases the learner brought in come off the list.
-      const used = using ? (await using).map((index) => left[index].phrase) : [];
+      const checked = using ? await using : [];
+      // Said plainly when it could not be checked, so that phrases staying put is not taken for none being found.
+      if (checked === null) report("Your reply is in, but which phrases you used could not be checked this time.");
+      const used = (checked ?? []).map((index) => left[index].phrase);
       if (used.length)
         await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === conversation.id && item.recall ? { ...item, recall: { ...item.recall, found: [...new Set([...item.recall.found, ...used])].slice(0, 10) } } : item)) }));
       // The batch is done: the phrases that were its hints, for the learner to bring into talking freely.
@@ -1597,31 +1600,52 @@ function LanguagePartner() {
               {conversation.video && conversation.recall && conversation.recall.words.length > 0 && (
                 <View style={[s.card, { alignSelf: "stretch" }]}>
                   <Text style={s.eyebrow}>Now in your own words</Text>
-                  {recallLeft(conversation).length > 0 ? (
-                    <>
-                      <Label muted>
-                        {conversation.recall.shown
-                          ? "These are the ones still to use."
-                          : "Talk about the video and use as many of these as you can remember. Each one goes when you use it."}
-                      </Label>
-                      <View style={s.wrap}>
-                        {recallLeft(conversation).map((word) => (
-                          <View key={word.phrase} style={styles.pill} accessible
-                            accessibilityLabel={conversation.recall!.shown ? `${word.meaning}: ${word.phrase}` : word.meaning}>
-                            <Text style={styles.pillText}>{word.meaning}</Text>
-                            {conversation.recall!.shown && <Text style={styles.pillPhrase}>{word.phrase}</Text>}
+                  {(() => {
+                    const recall = conversation.recall!;
+                    const left = recallLeft(conversation);
+                    const got = recall.words.filter((word) => recall.found.includes(word.phrase));
+                    const saved = contextEntries(data.entries, conversation.id).map((entry) => entry.phrase);
+                    const update = (change: (item: Conversation) => Conversation) =>
+                      void mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === conversation.id && item.recall ? change(item) : item)) }));
+                    return (
+                      <>
+                        <Label muted>
+                          {!left.length ? `You used all ${recall.words.length}.`
+                            : recall.shown ? "These are the ones still to use."
+                            : got.length ? `You used ${got.length}. Can you remember any more?`
+                            : "Talk about the video and use as many of these as you can remember. Each one goes when you use it."}
+                        </Label>
+                        {left.length > 0 && (
+                          <View style={s.wrap}>
+                            {left.map((word) => (
+                              <View key={word.phrase} style={styles.pill} accessible
+                                accessibilityLabel={recall.shown ? `${word.meaning}: ${word.phrase}` : word.meaning}>
+                                <Text style={styles.pillText}>{word.meaning}</Text>
+                                {recall.shown && <Text style={styles.pillPhrase}>{word.phrase}</Text>}
+                              </View>
+                            ))}
                           </View>
-                        ))}
-                      </View>
-                      {!conversation.recall.shown && (
-                        <Button small onPress={() => void mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === conversation.id && item.recall ? { ...item, recall: { ...item.recall, shown: true } } : item)) }))}>
-                          Show me the ones left
-                        </Button>
-                      )}
-                    </>
-                  ) : (
-                    <Label muted>You used all {conversation.recall.words.length}. Start the conversation again for the next questions.</Label>
-                  )}
+                        )}
+                        {/* The ones used so far, as they are said, so the learner sees what was counted. */}
+                        {got.length > 0 && (
+                          <Text selectable style={styles.pillGot} accessibilityLabel={`Used: ${got.map((word) => word.phrase).join(", ")}`}>
+                            {`✓ ${got.map((word) => word.phrase).join(" · ")}`}
+                          </Text>
+                        )}
+                        <View style={s.wrap}>
+                          {left.length > 0 && !recall.shown && (
+                            <Button small onPress={() => update((item) => ({ ...item, recall: { ...item.recall!, shown: true } }))}>Show me the ones left</Button>
+                          )}
+                          {(!left.length || recall.shown) && moreToRecall(conversation, saved) && (
+                            <Button small onPress={() => update((item) => withMoreToRecall(item, saved))}>More phrases from these questions</Button>
+                          )}
+                        </View>
+                        {!left.length && !moreToRecall(conversation, saved) && (
+                          <Label muted>That is all of them. Start the conversation again for the next questions.</Label>
+                        )}
+                      </>
+                    );
+                  })()}
                 </View>
               )}
               {!busy && conversation.roleplay && !conversation.messages.length && (
@@ -3010,6 +3034,7 @@ const styles = StyleSheet.create({
   // What a phrase to recall means: a pill with a line round it.
   pill: { borderWidth: 1, borderColor: c.line, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: c.paper },
   pillText: { color: c.ink, fontFamily: fonts.sans, fontSize: 15, lineHeight: 20 },
+  pillGot: { color: c.muted, fontFamily: fonts.serif, fontSize: 16, lineHeight: 24 },
   pillPhrase: { color: c.accentText, fontFamily: fonts.serif, fontSize: 16, lineHeight: 22 },
   translationText: { alignSelf: "stretch", color: c.muted, fontFamily: fonts.serif, fontSize: 17, lineHeight: 25 },
   hintText: { color: c.muted, fontFamily: fonts.serif, fontSize: 18, lineHeight: 27 },

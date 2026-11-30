@@ -527,6 +527,19 @@ test("after a batch the learner talks freely and brings in the phrases that were
   // Those found go; the rest are left.
   assert.deepEqual(recallLeft({ ...chat, recall: { words: words.slice(0, 3), found: ["уже"] } }).map((word) => word.phrase), ["одевается сама", "вы с ней договариваетесь"]);
 
+  // A further round on the same questions gives the phrases not yet given, and then there are no more.
+  const { moreToRecall, withMoreToRecall } = await import("../src/core/videos");
+  const first = { ...chat, recall: { words, found: words.map((word) => word.phrase) } };
+  assert.equal(moreToRecall(first, []), true);
+  const second = withMoreToRecall(first, []);
+  assert.deepEqual(second.recall!.found, []);
+  assert.equal(second.recall!.words.length, 7);
+  assert.ok(second.recall!.words.every((word) => !words.some((had) => had.phrase === word.phrase)));
+  assert.equal(second.recall!.done!.length, 10);
+  assert.equal(moreToRecall(second, []), false);
+  assert.equal(withMoreToRecall(second, []), second);
+  assert.equal(moreToRecall(chat, []), false);
+
   const settings = { native: "en-US", target: "ru-RU", provider: "openai", model: "gpt-5.4-mini", mode: "api", autoSpeak: false } as const;
   const video = { youtubeId: "pyqW-FJwKDE", title: "Sabrina", words: [], transcript: "Она уже одевается сама." };
   const history = [{ id: "a", role: "assistant", text: "Два?", final: true, createdAt: "" }, { id: "b", role: "user", text: "она уже одевается сама", final: true, createdAt: "" }];
@@ -550,6 +563,7 @@ test("after a batch the learner talks freely and brings in the phrases that were
   // Numbers from the list, each once.
   assert.deepEqual(found, { recalled: [1, 3] });
   assert.match(sent, /in any grammatical form and in any order/);
+  assert.match(sent, /When it is a close call, count it/);
   assert.match(sent, /phrases_used/);
   assert.deepEqual(await executeLlm(asked as any, { openai: "k" }, answering("not json")), { recalled: [] });
 });

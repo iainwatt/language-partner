@@ -6,6 +6,6 @@
 export const recallPromptV0 = (target: string) =>
   `You are given, as JSON, something a learner of ${target} said ("said") and a numbered list of phrases ("phrases"). Say which of the phrases the learner used.
 
-A phrase counts as used when its words are there, in any grammatical form and in any order, with or without other words between them. What the learner said comes from a speech recogniser, so a word that is plainly the phrase's word misheard counts too. A phrase does not count when only its idea is there in other words.
+A phrase counts as used when its words are there, in any grammatical form and in any order, with or without other words between them. What the learner said comes from a speech recogniser, so a word that is plainly the phrase's word misheard counts too. A phrase does not count when only its idea is there in other words. When it is a close call, count it: the learner is better served by credit for a near miss than by having to say it again.
 
 Return the numbers of the phrases used in "used", or [] when there are none.`;
