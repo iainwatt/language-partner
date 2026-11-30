@@ -39,7 +39,7 @@ test("a drill's items are written for it: sentences with the words to change in 
   assert.deepEqual(soundItems([unchanged], true), [unchanged]);
   assert.deepEqual(soundItems("nothing"), []);
 
-  const request = llmRequestSchema.parse({ action: "drillItems", settings, grammar: grammarPracticeSchema.parse(topic), asked: [friend.sentence] });
+  const request = llmRequestSchema.parse({ action: "drillItems", settings, grammar: grammarPracticeSchema.parse(topic), asked: [friend.sentence], words: [{ phrase: "с моим участием", meaning: "with my participation" }] });
   let sent = "";
   const result: any = await executeLlm(request as any, { openai: "test-secret" }, async (_url, options) => {
     sent = String(options?.body);
@@ -47,6 +47,7 @@ test("a drill's items are written for it: sentences with the words to change in 
   });
   assert.deepEqual(result.drillItems, [friend, pen]);
   assert.match(sent, /asked/);
+  assert.match(sent, /words.+с моим участием/);
   await assert.rejects(executeLlm(request as any, { openai: "test-secret" }, answering(JSON.stringify({ items: [unchanged] }))), /could not be prepared/);
 });
 
@@ -92,7 +93,8 @@ test("the coach of a drill marks the answer and names the next item, which is sh
 });
 
 test("the writer of a drill can be given the learner's saved nouns and adjectives to build items around", () => {
-  // Version 1 says what the words are for; the version in use is not given any yet.
+  // Version 1, the one in use, says what the words are for.
+  assert.equal(drillPrompt, drillPrompts.v1);
   assert.match(drillPrompts.v1("English", "Русский", 20), /"words", if it is there, lists words and phrases the learner has saved and wants to learn/);
   assert.doesNotMatch(drillPrompts.v0("English", "Русский", 20), /"words"/);
   const saved = [

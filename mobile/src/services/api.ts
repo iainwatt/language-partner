@@ -119,10 +119,12 @@ export async function videoQuestions(
 }
 // The items of a grammar drill, written in one go by the writer. `asked` is
 // the sentences the learner has had already, when more are wanted.
-export async function drillItems(settings: Settings, grammar: GrammarPractice, asked: string[] = []): Promise<DrillItem[]> {
+export async function drillItems(settings: Settings, grammar: GrammarPractice, asked: string[] = [], words: { phrase: string; meaning: string }[] = []): Promise<DrillItem[]> {
   if (settings.mode !== "api") return [];
   return (await call<{ drillItems?: DrillItem[] }>({
     action: "drillItems", settings, grammar,
+    // Saved words in the form the drill practises, for the writer to build items around.
+    ...(words.length ? { words: words.slice(0, 100).map((word) => ({ phrase: word.phrase.slice(0, 300), meaning: word.meaning.slice(0, 300) })) } : {}),
     ...(asked.length ? { asked: asked.slice(-200).map((sentence) => sentence.slice(0, 300)) } : {}),
   }, writerTimeout)).drillItems ?? [];
 }

@@ -226,6 +226,8 @@ export const llmRequestSchema = z.discriminatedUnion("action", [
     grammar: grammarPracticeSchema,
     // Sentences the learner has already had, when more items are wanted.
     asked: z.array(z.string().trim().min(1).max(300)).max(200).optional(),
+    // Words the learner has saved that are in the form the drill practises, to build items around.
+    words: z.array(z.object({ phrase: z.string().trim().min(1).max(300), meaning: z.string().max(300) })).max(100).optional(),
   }),
   z.object({
     // What each of some saved words is, and the form it is in, as tags.
@@ -790,7 +792,7 @@ export async function executeLlm(
     const deadlineMs = Date.now() + WRITER_DEADLINE_MS;
     const written = await generate(
       input.settings,
-      [{ role: "user", text: JSON.stringify({ lesson: lessonForWriter(input.grammar.prompt), ...(input.asked?.length ? { asked: input.asked } : {}) }) }],
+      [{ role: "user", text: JSON.stringify({ lesson: lessonForWriter(input.grammar.prompt), ...(input.words?.length ? { words: input.words } : {}), ...(input.asked?.length ? { asked: input.asked } : {}) }) }],
       drillPrompt(languageName(input.settings.native), languageName(input.settings.target), drillBatch),
       keys, transport, observeUsage,
       modelOptions("drillItems", input.settings.model, undefined, { format: drillItemsSchemaFormat, deadlineMs }),

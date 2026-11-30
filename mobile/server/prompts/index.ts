@@ -133,7 +133,7 @@ export const reviewPrompt = reviewPrompts[reviewPromptVersion];
 // What each saved word is and the form it is in, as tags from a fixed list.
 // The writer of a grammar drill's items.
 export const drillPrompts = { v0: drillPromptV0, v1: drillPromptV1 };
-export const drillPromptVersion: keyof typeof drillPrompts = "v0";
+export const drillPromptVersion: keyof typeof drillPrompts = "v1";
 export const drillPrompt = drillPrompts[drillPromptVersion];
 export const tagsPrompts = { v0: tagsPromptV0 };
 export const tagsPromptVersion: keyof typeof tagsPrompts = "v0";

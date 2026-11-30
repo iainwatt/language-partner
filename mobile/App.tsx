@@ -70,7 +70,7 @@ import { spokenInTarget, spokenMessage } from "./src/core/speechText";
 import { untagged, wordTypesIn, type Tag } from "./src/core/tags";
 import { writingSystem } from "./src/core/domain";
 import { grammarAccentRanges } from "./src/core/grammarAccent";
-import { drillLow, type DrillItem } from "./src/core/drills";
+import { drillLow, wordsForDrill, type DrillItem } from "./src/core/drills";
 import { audio } from "./src/services/nativeAudio";
 import {
   reply,
@@ -866,12 +866,16 @@ function LanguagePartner() {
     }));
     report("Saved to your dictionary and this video.");
   }
+  // The learner's saved words for a drill's writer: for a session on a case, those tagged as being in it.
+  function drillWords(chat: Conversation) {
+    return chat.grammar ? wordsForDrill(data!.entries.filter((entry) => entry.target === chat.target && entry.native === chat.native), chat.grammar.id) : [];
+  }
   // More items for a drill that is running low, different from those it has.
   async function moreDrillItems(chat: Conversation) {
     if (!chat.grammar || !chat.drill || settings.mode !== "api" || chat.drill.items.length >= 380 || preparing.current.has(chat.id)) return;
     preparing.current.add(chat.id);
     try {
-      const more = await drillItems({ ...settings, native: chat.native, target: chat.target }, chat.grammar, chat.drill.items.map((item) => item.sentence));
+      const more = await drillItems({ ...settings, native: chat.native, target: chat.target }, chat.grammar, chat.drill.items.map((item) => item.sentence), drillWords(chat));
       await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === chat.id && item.drill
         ? { ...item, drill: { ...item.drill, items: [...item.drill.items, ...more.filter((added) => !item.drill!.items.some((had) => had.said === added.said))].slice(0, 400) } }
         : item)) }));
@@ -1047,7 +1051,7 @@ function LanguagePartner() {
     let items: DrillItem[] = [];
     if (next.grammar.point && openingSettings.mode === "api")
       try {
-        items = await drillItems(openingSettings, next.grammar, next.drill?.items.map((item) => item.sentence));
+        items = await drillItems(openingSettings, next.grammar, next.drill?.items.map((item) => item.sentence), drillWords(next));
       } catch {}
     const { text: answer, question: first } = await replyWithCorrections(
       [startMessage],
