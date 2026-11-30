@@ -24,12 +24,14 @@ export const knownTags = (tags: unknown): Tag[] =>
 // A stored tag that is no longer in the list is dropped when a word is read;
 // it must never stop the dictionary from loading.
 export const tagsSchema = z.preprocess((tags) => (Array.isArray(tags) ? knownTags(tags) : tags), z.array(z.enum(allTags)).max(allTags.length));
-// The tags shown on a word's card and offered as filters: what it is. The
-// form tags are kept with the word but not yet shown.
-export const shownTags = (entry: { tags?: Tag[] }): Tag[] => wordTypes.filter((tag) => entry.tags?.includes(tag));
+// The tags shown on a word's card and offered as filters: the kinds of word
+// worth telling apart at a glance, and the case it is in, unless that is the
+// nominative. The rest are kept with the word but not shown.
+export const visibleTags: Tag[] = ["noun", "verb", "adjective", "preposition", "phrase", "genitive", "dative", "accusative", "instrumental", "prepositional"];
+export const shownTags = (entry: { tags?: Tag[] }): Tag[] => visibleTags.filter((tag) => entry.tags?.includes(tag));
 // Words that have not been through tagging. A word that has, and of which
 // nothing was certain, has an empty list and is not asked about again.
 export const untagged = <T extends { tags?: Tag[] }>(entries: T[]) => entries.filter((entry) => entry.tags === undefined);
-// The kinds of word there are among some words, each with how many, for the filter.
+// The shown tags there are among some words, each with how many, for the filter.
 export const wordTypesIn = (entries: { tags?: Tag[] }[]) =>
-  wordTypes.map((tag) => ({ tag, count: entries.filter((entry) => entry.tags?.includes(tag)).length })).filter((item) => item.count > 0);
+  visibleTags.map((tag) => ({ tag, count: entries.filter((entry) => entry.tags?.includes(tag)).length })).filter((item) => item.count > 0);

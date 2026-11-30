@@ -19,7 +19,10 @@ test("a saved word carries tags from one fixed list, and shows what kind of word
   assert.deepEqual(cloudEntry(read).tags, ["noun", "plural"]);
   // The card and the filter show what the word is, not the form it is in.
   assert.deepEqual(shownTags(read), ["noun"]);
-  assert.deepEqual(shownTags({ tags: ["verb", "phrase", "instrumental", "imperfective"] }), ["verb", "phrase"]);
+  // Shown: the main kinds of word and the case, but not the nominative; small words and other forms are kept unseen.
+  assert.deepEqual(shownTags({ tags: ["verb", "phrase", "instrumental", "imperfective"] }), ["verb", "phrase", "instrumental"]);
+  assert.deepEqual(shownTags({ tags: ["noun", "adverb", "pronoun", "conjunction", "numeral", "particle", "interjection", "nominative", "plural"] }), ["noun"]);
+  assert.deepEqual(wordTypesIn([{ tags: ["pronoun", "dative"] }, { tags: ["particle"] }]), [{ tag: "dative", count: 1 }]);
   assert.deepEqual(shownTags(word), []);
   assert.deepEqual(wordTypesIn([read, { tags: ["verb", "phrase"] }, { tags: ["noun"] }, word]), [{ tag: "noun", count: 2 }, { tag: "verb", count: 1 }, { tag: "phrase", count: 1 }]);
   assert.match(readFileSync("firestore.rules", "utf8"), /'tags' in d\) \|\| \(d.tags is list/);
