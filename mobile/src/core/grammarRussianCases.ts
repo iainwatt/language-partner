@@ -36,7 +36,7 @@ const endings: Record<string, string[]> = {
   dative: ["m/n: -у/-ю, -ому/-ему", "f: -е, -ой/-ей", "pl: -ам/-ям, -ым/-им", "pron: мне, тебе, ему/ей, нам, вам, им"],
   genitive: ["m/n: -а/-я, -ого/-его", "f: -ы/-и, -ой/-ей", "pl: -ов/-ев, -ей or none, -ых/-их", "pron: меня, тебя, его/её, нас, вас, их"],
   prepositional: ["m/n: -е, -ом/-ем", "f: -е (-ия → -ии), -ой/-ей", "pl: -ах/-ях, -ых/-их", "pron: (обо) мне, тебе, нём/ней, нас, вас, них"],
-  accusative: ["m/n: unchanged; animate m -а/-я, -ого/-его", "f: -у/-ю, -ую/-юю", "pl: unchanged; animate as genitive", "pron: меня, тебя, его/её, нас, вас, их"],
+  accusative: ["m/n: unchanged; animate m -а/-я, -ого/-его", "f: -у/-ю, -ую/-юю", "pl: unchanged; animate -ов/-ев, -ей or none, -ых/-их", "pron: меня, тебя, его/её, нас, вас, их"],
 };
 export function endingsFor(id: string): string[] | undefined {
   return endings[id.split("-")[0]];
