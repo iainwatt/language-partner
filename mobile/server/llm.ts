@@ -709,7 +709,9 @@ export async function executeLlm(
       text: reply.text,
       ...(given ? { question: given.number } : {}),
       ...(reply.question && input.videoQuestions?.[reply.question - 1] ? { question: reply.question } : {}),
-      ...(reply.shown ? { corrections: reply.shown } : {}),
+      // A drill's coach gives the right sentence in its reply, so the block of
+      // corrections a conversation has is not shown as well. They are still logged.
+      ...(reply.shown && !input.grammar?.point ? { corrections: reply.shown } : {}),
       ...(reply.meant ? { meant: reply.meant } : {}),
       ...(reply.speaker ? { speaker: reply.speaker } : {}),
       ...(videoSummary ? { videoSummary } : {}),

@@ -86,6 +86,11 @@ test("the coach of a drill marks the answer and names the next item, which is sh
   assert.deepEqual(await reply(null), { text: "Right." });
   assert.deepEqual(await reply(7), { text: "Right." });
 
+  // A wrong answer is put right in the reply itself; the conversation's block of corrections is not shown as well.
+  const wrong: any = await executeLlm(later as any, { openai: "test-secret" }, answering(JSON.stringify({ reply: "Not quite.\nЯ хожу в кино со старым другом.", corrections: [{ said: "старый друг", better: "старым другом", reason: "с takes the instrumental" }], misheard: [], speaker: null, question: 2 })));
+  assert.equal(wrong.text, "Not quite.\nЯ хожу в кино со старым другом.\n\nТы учился с (эти ребята).");
+  assert.equal(wrong.corrections, undefined);
+  assert.equal(wrong.fixes.length, 1);
   // With no item left the coach is told to close the session.
   const last = chatInstruction(request([turn("Start"), turn("x", "assistant"), turn("y")], { current: { ...pen, number: 3 } }) as any);
   assert.match(last, /There are no more items after it\..+null, as there are no more/);
