@@ -230,7 +230,9 @@ test("the Russian case topics are drills that say exactly what they practise", a
     // A session on the endings has them as its reference; any other opens with the case's endings in one line.
     const onEndings = /-(singular|plural)$/.test(topic.id);
     assert.equal(lines[0].startsWith("• Endings: "), !onEndings, topic.id);
-    assert.ok(lines.length <= (onEndings ? 5 : 6), topic.id);
+    // A session on a case's uses lists every use, each with an example and its meaning.
+    assert.ok(lines.length <= (onEndings ? 5 : /-uses$/.test(topic.id) ? 8 : 6), topic.id);
+    if (/-uses$/.test(topic.id)) for (const line of lines.slice(1)) assert.match(line, /[а-яё] — [A-Za-z]/, line);
     const items = topic.prompt.match(/^Item: .+\nAnswer: .+$/gm) ?? [];
     assert.ok(items.length >= 4 && items.length <= 5, topic.id);
     // An item is something to answer aloud, never a sentence with a gap.
