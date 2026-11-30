@@ -567,7 +567,7 @@ export async function executeLlm(
               .map((hint) => ({ phrase: hint.phrase.trim().slice(0, 300), meaning: hint.meaning.trim().slice(0, 300) }))
               .slice(0, 8),
           }))
-          .slice(0, 40);
+          .slice(0, 60);
     } catch {}
     if (!questions.length) throw new Error("The questions could not be prepared. Please try again.");
     return { videoQuestions: questions };
