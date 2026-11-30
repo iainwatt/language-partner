@@ -72,6 +72,7 @@ test("Russian has the complete language-specific grammar curriculum", () => {
       "Verb Aspects (Perfective/Imperfective)",
       "Instrumental Case (Singular)",
       "Instrumental Case (Plural)",
+      "Instrumental Case (Key Situations)",
       "Dative Case (Singular)",
       "Dative Case (Plural)",
       "Dative Case (Key Situations)",
@@ -217,8 +218,8 @@ test("the Russian case topics are drills that say exactly what they practise", a
   const { chatInstruction, llmRequestSchema } = await import("../server/llm");
   const { grammarPracticeSchema } = await import("../src/core/grammar");
   const topics = bundledGrammarTopics("ru-RU");
-  const cases = topics.filter(({ id }) => /^(dative|genitive|prepositional|accusative)-/.test(id));
-  assert.equal(cases.length, 19);
+  const cases = topics.filter(({ id }) => /^(dative|genitive|prepositional|accusative)-|^instrumental-uses$/.test(id));
+  assert.equal(cases.length, 20);
   for (const topic of cases) {
     // A short card: a few lines, never a page.
     assert.ok(topic.reminder.split("\n").length <= 7, topic.id);

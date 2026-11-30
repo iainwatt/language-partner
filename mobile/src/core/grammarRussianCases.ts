@@ -34,6 +34,7 @@ const endings: Record<string, string> = {
   dative: "Endings: sg M/N -у/-ю, F -е, adj -ому/-ему, -ой/-ей · pl -ам/-ям, adj -ым/-им.",
   genitive: "Endings: sg M/N -а/-я, F -ы/-и, adj -ого/-его, -ой/-ей · pl -ов/-ев, -ей or none, adj -ых/-их.",
   prepositional: "Endings: sg -е (-ия/-ие → -ии), adj -ом/-ем, -ой/-ей · pl -ах/-ях, adj -ых/-их.",
+  instrumental: "Endings: sg M/N -ом/-ем, F -ой/-ей (-ь → -ью), adj -ым/-им, -ой/-ей · pl -ами/-ями, adj -ыми/-ими.",
   accusative: "Endings: sg F -у/-ю, adj -ую/-юю; M/N unchanged, M animate as genitive -а/-я · pl unchanged, animate as genitive.",
 };
 export function endingsFor(id: string): string | undefined {
@@ -56,6 +57,36 @@ ${topic.mistake}`;
 }
 
 const topics: CaseTopic[] = [
+  {
+    id: "instrumental-uses",
+    title: "Instrumental Case (Key Situations)",
+    description: "Practise the situations that call for the instrumental: with someone, tools, jobs, its verbs and its prepositions.",
+    reminder: `With: с другом · чай с молоком.
+Tool or means: писать ручкой · есть ложкой.
+Being and becoming: работать врачом · стать учителем.
+Verbs: заниматься спортом · интересоваться музыкой.
+Place: над столом · под мостом · перед домом · за домом · между домами · рядом с парком.
+Time: утром · вечером · летом · зимой.`,
+    point: "Choosing the instrumental where Russian needs it: together with someone or something, the tool something is done with, what someone is or becomes, after its verbs, and after над, под, перед, за, между, рядом с.",
+    reference: [
+      "With: с другом — with a friend; чай с молоком — tea with milk.",
+      "Tool or means: писать ручкой — write with a pen; есть ложкой — eat with a spoon.",
+      "Being and becoming: работать врачом — work as a doctor; стать учителем — become a teacher.",
+      "Verbs заниматься, интересоваться, пользоваться, гордиться: заниматься спортом — do sport.",
+      "Place, with над, под, перед, за, между, рядом с: перед домом — in front of the house; под мостом — under the bridge.",
+      "Time: утром — in the morning; летом — in summer.",
+      "By whom: написан Пушкиным — written by Pushkin.",
+    ],
+    drills: [
+      { name: "With someone", how: "Name a person and ask who the learner does something with.", item: "Друг. С кем вы ходите в кино?", answer: "Я хожу в кино с другом." },
+      { name: "Tool", how: "Name a tool and ask what something is done with.", item: "Ручка. Чем вы пишете?", answer: "Я пишу ручкой." },
+      { name: "Being and becoming", how: "Name a job after работать, быть or стать.", item: "Врач. Кем работает ваша сестра?", answer: "Моя сестра работает врачом." },
+      { name: "Verbs", how: "заниматься, интересоваться, пользоваться with a named noun.", item: "Музыка. Чем вы интересуетесь?", answer: "Я интересуюсь музыкой." },
+      { name: "Place", how: "над, под, перед, за, между, рядом с with a named place.", item: "Дом, перед. Где стоит машина?", answer: "Машина стоит перед домом." },
+    ],
+    mistake: "Another case where the instrumental is needed, or a wrong instrumental form.",
+    order: 55,
+  },
   {
     id: "dative-singular",
     title: "Dative Case (Singular)",
