@@ -27,27 +27,36 @@ type CaseTopic = {
   order: number;
 };
 
-// The endings of each case in one line. A session on the endings themselves
-// has them as its reference already; the others (uses, motion, mixed practice)
-// open with this line as a reminder.
-const endings: Record<string, string> = {
-  dative: "Endings: sg M/N -у/-ю, F -е, adj -ому/-ему, -ой/-ей · pl -ам/-ям, adj -ым/-им.",
-  genitive: "Endings: sg M/N -а/-я, F -ы/-и, adj -ого/-его, -ой/-ей · pl -ов/-ев, -ей or none, adj -ых/-их.",
-  prepositional: "Endings: sg -е (-ия/-ие → -ии), adj -ом/-ем, -ой/-ей · pl -ах/-ях, adj -ых/-их.",
-  instrumental: "Endings: sg M/N -ом/-ем, F -ой/-ей (-ь → -ью), adj -ым/-им, -ой/-ей · pl -ами/-ями, adj -ыми/-ими.",
-  accusative: "Endings: sg F -у/-ю, adj -ую/-юю; M/N unchanged, M animate as genitive -а/-я · pl unchanged, animate as genitive.",
+// The endings of each case, a line each for masculine and neuter, feminine,
+// plural and the pronouns: the noun's ending, then the adjective's. A session
+// on the endings themselves has them as its reference already; the others
+// (uses, motion, mixed practice) open with these.
+const endings: Record<string, string[]> = {
+  instrumental: ["m/n: -ом/-ем, -ым/-им", "f: -ой/-ей, -ой/-ей", "pl: -ами/-ями, -ыми/-ими", "pro: (с/со) мной, тобой, ним/ней, нами, вами, ними"],
+  dative: ["m/n: -у/-ю, -ому/-ему", "f: -е, -ой/-ей", "pl: -ам/-ям, -ым/-им", "pro: мне, тебе, ему/ей, нам, вам, им"],
+  genitive: ["m/n: -а/-я, -ого/-его", "f: -ы/-и, -ой/-ей", "pl: -ов/-ев, -ей or none, -ых/-их", "pro: меня, тебя, его/её, нас, вас, их"],
+  prepositional: ["m/n: -е, -ом/-ем", "f: -е (-ия → -ии), -ой/-ей", "pl: -ах/-ях, -ых/-их", "pro: (обо) мне, тебе, нём/ней, нас, вас, них"],
+  accusative: ["m/n: unchanged; animate m -а/-я, -ого/-его", "f: -у/-ю, -ую/-юю", "pl: unchanged; animate as genitive", "pro: меня, тебя, его/её, нас, вас, их"],
 };
-export function endingsFor(id: string): string | undefined {
+export function endingsFor(id: string): string[] | undefined {
   return /-(singular|plural)$/.test(id) ? undefined : endings[id.split("-")[0]];
 }
 
+// The opening of a session, laid out as the learner sees it: the endings, a
+// line of space, then the uses or points of the session, a line each.
+function reminder(topic: CaseTopic): string {
+  const forms = endingsFor(topic.id);
+  if (!forms) return ["Case Endings", ...topic.reference].join("\n");
+  const heading = /-motion$/.test(topic.id) ? "With Verbs of Motion" : "Use Cases";
+  return ["Case Endings (noun, adjective)", ...forms, "", heading, ...topic.reference].join("\n");
+}
+
 function prompt(topic: CaseTopic): string {
-  const reminder = endingsFor(topic.id);
   return `WHAT THIS SESSION DRILLS
 ${topic.point}
 
-REMINDER
-${[...(reminder ? [reminder] : []), ...topic.reference].map((line) => `• ${line}`).join("\n")}
+REMINDER, TO SHOW AS IT IS WRITTEN
+${reminder(topic)}
 
 DRILLS, EASIEST FIRST
 ${topic.drills.map((drill, index) => `${index + 1}. ${drill.name}. ${drill.how}\nItem: ${drill.item}\nAnswer: ${drill.answer}`).join("\n")}
@@ -69,13 +78,13 @@ Place: над столом · под мостом · перед домом · з
 Time: утром · вечером · летом · зимой.`,
     point: "Choosing the instrumental where Russian needs it: together with someone or something, the tool something is done with, what someone is or becomes, after its verbs, and after над, под, перед, за, между, рядом с.",
     reference: [
-      "With: с другом — with a friend; чай с молоком — tea with milk.",
-      "Tool or means: писать ручкой — write with a pen; есть ложкой — eat with a spoon.",
-      "Being and becoming: работать врачом — work as a doctor; стать учителем — become a teacher.",
-      "Verbs заниматься, интересоваться, пользоваться, гордиться: заниматься спортом — do sport.",
-      "Place, with над, под, перед, за, между, рядом с: перед домом — in front of the house; под мостом — under the bridge.",
-      "Time: утром — in the morning; летом — in summer.",
-      "By whom: написан Пушкиным — written by Pushkin.",
+      "With: с другом (with a friend)",
+      "Tool/means: писать ручкой (write with a pen)",
+      "Being/becoming: работать врачом (work as a doctor)",
+      "Verbs заниматься, интересоваться, пользоваться, гордиться: заниматься спортом (do sport)",
+      "Place, with над, под, перед, за, между, рядом с: перед домом (in front of the house)",
+      "Time: утром (in the morning)",
+      "By whom: написан Пушкиным (written by Pushkin)",
     ],
     drills: [
       { name: "With someone", how: "Name a person and ask who the learner does something with.", item: "Друг. С кем вы ходите в кино?", answer: "Я хожу в кино с другом." },
@@ -150,12 +159,12 @@ Allowed or not: мне можно · вам нельзя.
 Prepositions: по городу · по телефону · благодаря помощи.`,
     point: "Choosing the dative where Russian needs it: the person who receives, the person whose age it is, who likes, needs or may do something, and who feels something.",
     reference: [
-      "Recipient: дать другу — give to a friend; сказать маме — tell mum; помочь брату — help my brother.",
-      "Age: Мне тридцать лет — I am thirty.",
-      "Liking: Мне нравится чай — I like tea.",
-      "Needing and being allowed: Ему нужно работать — he needs to work; Вам нельзя — you may not.",
-      "Feeling: Мне холодно — I am cold; Ей скучно — she is bored.",
-      "Prepositions к, по, благодаря: к врачу — to the doctor; по городу — around town.",
+      "Recipient: сказать маме (tell mum)",
+      "Age: мне тридцать лет (I am thirty)",
+      "Liking: мне нравится чай (I like tea)",
+      "Needing/allowed, with нужно, надо, можно, нельзя: ему нужно работать (he needs to work)",
+      "Feeling: мне холодно (I am cold)",
+      "Prepositions к, по, благодаря: к врачу (to the doctor)",
     ],
     drills: [
       { name: "The person who receives", how: "After дать, сказать, написать, позвонить, помочь, показать.", item: "Мама. Кому вы звоните каждый день?", answer: "Я звоню маме." },
@@ -203,10 +212,7 @@ Motion: к врачу · подойти к окну.
 Prepositions: к · по · благодаря.`,
     point: "The dative in all its forms and uses, mixed: singular and plural, nouns, adjectives and pronouns, after verbs, with age, нравиться and нужно, and after к.",
     reference: [
-      "Singular: M/N -у/-ю; F -е, -ии, -и; adjectives -ому/-ему, -ой/-ей.",
-      "Plural: -ам/-ям; adjectives -ым/-им.",
-      "Pronouns: мне, тебе, ему, ей, нам, вам, им.",
-      "Uses: recipient; age; нравиться; нужно, можно; states; к, по, благодаря.",
+      "recipient; age; нравиться; нужно, можно; states; к, по, благодаря.",
     ],
     drills: [
       { name: "A form", how: "A singular or plural noun, with or without an adjective.", item: "Младшая сестра. Кому вы помогаете?", answer: "Я помогаю младшей сестре." },
@@ -283,13 +289,13 @@ Prepositions: без сахара · для мамы · после работы 
 Dates: первого мая.`,
     point: "Choosing the genitive where Russian needs it: having and not having, one thing belonging to another, quantities and numbers, and after без, для, после, около.",
     reference: [
-      "Belonging: книга Анны — Anna's book; сестра жены — my wife's sister.",
-      "Part of a whole: стакан воды — a glass of water; группа студентов — a group of students.",
-      "Not having: нет времени — no time; не было денег — there was no money.",
-      "Quantity words: много воды — a lot of water; мало времени — little time; несколько дней — several days.",
-      "Numbers: два брата — two brothers; пять интересных рассказов — five interesting stories.",
-      "Prepositions у, без, для, до, из, от, после, около, кроме, вместо: без сахара — without sugar; у брата — my brother has.",
-      "Verbs and adjectives: бояться собак — to be afraid of dogs; полный людей — full of people.",
+      "Belonging: книга Анны (Anna's book)",
+      "Part of a whole: стакан воды (a glass of water)",
+      "Not having: нет времени (no time)",
+      "Quantity words много, мало, несколько: много воды (a lot of water)",
+      "Numbers, 2–4 singular, 5+ plural: два брата, пять братьев (two, five brothers)",
+      "Prepositions у, без, для, до, из, от, после, около, кроме, вместо: без сахара (without sugar)",
+      "Verbs/adjectives бояться, избегать, полный: бояться собак (be afraid of dogs)",
     ],
     drills: [
       { name: "Belonging", how: "Give a thing and its owner.", item: "Телефон, брат. Чей это телефон?", answer: "Это телефон брата." },
@@ -342,10 +348,7 @@ Motion: из магазина · с работы · от врача · до па
 Prepositions: без · для · после · около · у · кроме.`,
     point: "The genitive in all its forms and uses, mixed: singular and plural, having and not having, belonging, quantities and numbers, prepositions, and coming from places.",
     reference: [
-      "Singular: M/N -а/-я; F -ы/-и; adjectives -ого/-его, -ой/-ей.",
-      "Plural: -ов/-ев, -ей or no ending; adjectives -ых/-их.",
-      "Pronouns: меня, тебя, его, её, нас, вас, их.",
-      "Uses: у + person; нет; 'of'; quantity and numbers; без, для, после, около; из, с, от, до.",
+      "у + person; нет; 'of'; quantity and numbers; без, для, после, около; из, с, от, до.",
     ],
     drills: [
       { name: "A form", how: "A singular or plural noun, with or without an adjective, after нет or много.", item: "Свободное время. Чего у вас мало?", answer: "У меня мало свободного времени." },
@@ -421,12 +424,12 @@ Instruments and clothes: играть на гитаре · в куртке.
 в for inside · на for surfaces, events and open places.`,
     point: "Choosing the prepositional where Russian needs it, and в or на with it: where something is, what something is about, when (months, years, weeks) and how one travels.",
     reference: [
-      "Location, в inside, на for surfaces, events and open places: в городе — in town; на работе — at work.",
-      "About: говорить о работе — talk about work; об этом — about this.",
-      "Time: в январе — in January; в этом году — this year; на этой неделе — this week.",
-      "Transport: на автобусе — by bus.",
-      "Instruments: играть на гитаре — play the guitar.",
-      "Clothes: в куртке — in a jacket.",
+      "Location, в inside, на surfaces and events: на работе (at work)",
+      "About: говорить о работе (talk about work)",
+      "Time: в январе (in January)",
+      "Transport: на автобусе (by bus)",
+      "Instruments: играть на гитаре (play the guitar)",
+      "Clothes: в куртке (in a jacket)",
     ],
     drills: [
       { name: "в or на", how: "Name a place and ask where the learner is.", item: "Работа. Где вы сейчас?", answer: "Я на работе." },
@@ -447,10 +450,7 @@ Pronouns: обо мне · о тебе · о нём · о ней · о нас ·
 Uses: в городе · на работе · о работе · в январе · на автобусе · на гитаре.`,
     point: "The prepositional in all its forms and uses, mixed: singular and plural, location with в and на, 'about' with о, time and transport.",
     reference: [
-      "Singular: -е; -и for -ь, -ия, -ие; some M in -у; adjectives -ом/-ем, -ой/-ей.",
-      "Plural: -ах/-ях; adjectives -ых/-их.",
-      "Pronouns: обо мне, о тебе, о нём, о ней, о нас, о вас, о них.",
-      "Uses: в/на for location; о for 'about'; time; transport; instruments; clothes.",
+      "в/на for location; о for 'about'; time; transport; instruments; clothes.",
     ],
     drills: [
       { name: "A form", how: "A singular or plural noun, with or without an adjective, after в, на or о.", item: "Новый дом. Где вы живёте?", answer: "Я живу в новом доме." },
@@ -526,13 +526,13 @@ For: спасибо за помощь · платить за билет.
 Games: играть в футбол · в шахматы.`,
     point: "Choosing the accusative where Russian needs it: the thing or person an action is done to, how often and how long, days of the week, через and назад with time, and за.",
     reference: [
-      "Direct object: читать книгу — read a book; видеть брата — see my brother.",
-      "How long, how often: всю неделю — all week; каждую среду — every Wednesday.",
-      "Days: в среду — on Wednesday.",
-      "Ahead and ago: через неделю — in a week; неделю назад — a week ago.",
-      "Going to, with в and на: в школу — to school; на работу — to work.",
-      "за: спасибо за помощь — thanks for the help; платить за билет — pay for a ticket.",
-      "Games: играть в футбол — play football.",
+      "Direct object: читать книгу (read a book)",
+      "How long/often: каждую среду (every Wednesday)",
+      "Days: в среду (on Wednesday)",
+      "Ahead/ago, with через, назад: через неделю (in a week)",
+      "Going to, with в, на: на работу (to work)",
+      "за: спасибо за помощь (thanks for the help)",
+      "Games: играть в футбол (play football)",
     ],
     drills: [
       { name: "What the action is done to", how: "Name a thing and ask what the learner likes, reads or wants.", item: "Музыка. Что вы любите?", answer: "Я люблю музыку." },
@@ -583,10 +583,7 @@ Uses: читать книгу · каждую неделю · в среду · �
 Motion: в магазин · на работу · через улицу.`,
     point: "The accusative in all its forms and uses, mixed: singular and plural, things and people, time expressions, за, and going to places.",
     reference: [
-      "Singular: F -у/-ю; animate M like the genitive; the rest unchanged.",
-      "Plural: inanimate like the nominative; animate like the genitive.",
-      "Pronouns: меня, тебя, его, её, нас, вас, их.",
-      "Uses: direct object; каждую неделю, в среду, через неделю; за; играть в; в/на/через with motion.",
+      "direct object; каждую неделю, в среду, через неделю; за; играть в; в/на/через with motion.",
     ],
     drills: [
       { name: "A form", how: "A singular or plural noun, a thing or a person, with or without an adjective.", item: "Старый друг. Кого вы встретили?", answer: "Я встретил старого друга." },

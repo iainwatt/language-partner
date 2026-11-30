@@ -1428,6 +1428,7 @@ function LanguagePartner() {
                     <SelectableMessage
                       message={message}
                       compact={!!conversation.grammar}
+                      small={!!conversation.grammar?.point && message.id === firstAssistantMessageId}
                       accentRanges={
                         conversation.grammar &&
                         message.id === firstAssistantMessageId

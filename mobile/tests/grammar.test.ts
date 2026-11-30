@@ -226,14 +226,22 @@ test("the Russian case topics are drills that say exactly what they practise", a
     // The exact thing drilled, a reference of at most five lines, several kinds of item each with an example, and the one mistake to correct.
     assert.ok(topic.point && topic.point.length <= 320, topic.id);
     assert.ok(topic.prompt.startsWith(`WHAT THIS SESSION DRILLS\n${topic.point}`), topic.id);
-    const reference = topic.prompt.split("\nREMINDER\n")[1].split("DRILLS, EASIEST FIRST")[0];
-    const lines = reference.split("\n").filter((line) => line.startsWith("• "));
-    // A session on the endings has them as its reference; any other opens with the case's endings in one line.
-    const onEndings = /-(singular|plural)$/.test(topic.id);
-    assert.equal(lines[0].startsWith("• Endings: "), !onEndings, topic.id);
-    // A session on a case's uses lists every use, each with an example and its meaning.
-    assert.ok(lines.length <= (onEndings ? 5 : /-uses$/.test(topic.id) ? 8 : 6), topic.id);
-    if (/-uses$/.test(topic.id)) for (const line of lines.slice(1)) assert.match(line, /[а-яё] — [A-Za-z]/, line);
+    const reference = topic.prompt.split("\nREMINDER, TO SHOW AS IT IS WRITTEN\n")[1].split("\n\nDRILLS, EASIEST FIRST")[0];
+    const parts = reference.split("\n\n").map((part) => part.split("\n"));
+    // A session on the endings has them as its reference. Any other opens with the case's
+    // endings, a line each for m/n, f, pl and the pronouns, then a line of space and its own points.
+    if (/-(singular|plural)$/.test(topic.id)) {
+      assert.equal(parts.length, 1, topic.id);
+      assert.equal(parts[0][0], "Case Endings", topic.id);
+      assert.ok(parts[0].length <= 6, topic.id);
+    } else {
+      assert.equal(parts.length, 2, topic.id);
+      assert.deepEqual(parts[0].map((line) => line.split(":")[0]), ["Case Endings (noun, adjective)", "m/n", "f", "pl", "pro"], topic.id);
+      assert.equal(parts[1][0], /-motion$/.test(topic.id) ? "With Verbs of Motion" : "Use Cases", topic.id);
+      assert.ok(parts[1].length <= 8, topic.id);
+      // A session on a case's uses lists every use with one short example and its meaning.
+      if (/-uses$/.test(topic.id)) for (const line of parts[1].slice(1)) assert.match(line, /[а-яё] \([A-Za-z' ,]+\)$/, line);
+    }
     const items = topic.prompt.match(/^Item: .+\nAnswer: .+$/gm) ?? [];
     assert.ok(items.length >= 4 && items.length <= 5, topic.id);
     // An item is something to answer aloud, never a sentence with a gap.

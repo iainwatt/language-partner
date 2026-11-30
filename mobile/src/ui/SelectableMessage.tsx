@@ -13,6 +13,8 @@ export type SelectableMessageProps = {
   message: Message;
   enabled: boolean;
   compact?: boolean;
+  // Smaller still: the reference a grammar drill opens with, where a line must not wrap.
+  small?: boolean;
   accentRanges?: TextAccentRange[];
   // Colours for text on a dark background, as "#RRGGBB".
   textColor?: string;
@@ -43,6 +45,7 @@ export function SelectableMessage({
   message,
   enabled,
   compact = false,
+  small = false,
   accentRanges = [],
   textColor = "",
   accentColor = "",
@@ -51,7 +54,7 @@ export function SelectableMessage({
   onSelect,
 }: SelectableMessageProps) {
   const { fontScale } = useWindowDimensions();
-  const typographyScale = fontScale * (compact ? 0.9 : 1);
+  const typographyScale = fontScale * (small ? 0.8 : compact ? 0.9 : 1);
   const [height, setHeight] = useState(27 * typographyScale);
   return (
     <NativeMessage
