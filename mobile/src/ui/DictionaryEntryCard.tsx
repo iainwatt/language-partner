@@ -1,7 +1,8 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Pencil, Volume2 } from "lucide-react-native";
-import type { Entry, SavedConversation } from "../core/domain";
+import { fromVideo, type Entry, type SavedConversation } from "../core/domain";
+import { shownTags } from "../core/tags";
 import { Button, c, Label, s } from "./components";
 
 export function DictionaryEntryCard({
@@ -32,8 +33,14 @@ export function DictionaryEntryCard({
         >
           <Text style={styles.phrase}>{entry.phrase}</Text>
           <Label muted style={styles.meaning}>{entry.meaning}</Label>
+          {/* What kind of word it is, once it has been tagged. */}
+          {shownTags(entry).length > 0 && (
+            <View style={styles.tags} accessibilityLabel={`Tags: ${shownTags(entry).join(", ")}`}>
+              {shownTags(entry).map((tag) => <Text key={tag} style={styles.tag}>{tag}</Text>)}
+            </View>
+          )}
         </Pressable>
-        {entry.suggestion && (
+        {entry.suggestion && !fromVideo(entry) && (
           <View style={styles.suggestion}>
             <Label muted style={{ fontSize: 12 }}>More natural</Label>
             <Text style={styles.suggested}>{entry.suggestion.phrase}</Text>
@@ -71,6 +78,8 @@ const styles = StyleSheet.create({
   preview: { minHeight: 44, justifyContent: "center", gap: 3 },
   phrase: { fontSize: 18, lineHeight: 24, color: c.ink, fontWeight: "500" },
   meaning: { lineHeight: 20 },
+  tags: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 },
+  tag: { fontSize: 12, lineHeight: 16, color: c.accentText, backgroundColor: c.pale, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 1, overflow: "hidden" },
   context: { minHeight: 36, justifyContent: "center" },
   suggestion: { gap: 4, marginVertical: 4, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: c.accent },
   suggested: { fontSize: 17, lineHeight: 23, color: c.ink, fontWeight: "500" },

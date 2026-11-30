@@ -1,3 +1,4 @@
+import { tagsSchema } from "./tags";
 import { roleplayPracticeSchema } from "./roleplayTypes";
 import { z } from "zod";
 
@@ -163,6 +164,9 @@ export const entrySchema = z.object({
   suggestion: z.object({ phrase: z.string().trim().min(1).max(600), reason: z.string().max(600) }).optional(),
   // Set once the phrase has been through that review, so it is not checked twice.
   reviewed: z.boolean().optional(),
+  // What the word is and the form it is in. Absent until it has been tagged;
+  // empty when it has been and nothing was certain.
+  tags: tagsSchema.optional(),
   createdAt: z.string(),
   due: date,
   interval: z.number().int().min(0),
@@ -344,9 +348,14 @@ export function saveEntry(
   });
   return { entries: [entry, ...entries], entry, duplicate: false };
 }
+// Whether a phrase was saved from a "Watch and repeat" video: it is among
+// that video's words. Such a phrase is how the speakers put it, so it is
+// already natural and is never sent for the naturalness review, and a
+// suggestion made for one before this was so is not shown.
+export const fromVideo = (entry: Pick<Entry, "conversationIds">) => entry.conversationIds.some((id) => id.startsWith("video-"));
 // Phrases still waiting for the naturalness review, oldest first.
 export const unreviewed = (entries: Entry[]) =>
-  entries.filter((entry) => !entry.reviewed && !entry.suggestion).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  entries.filter((entry) => !entry.reviewed && !entry.suggestion && !fromVideo(entry)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 // Record a review's result on its entry: checked, with a suggestion if there was one.
 export const markReviewed = (entries: Entry[], id: string, suggestion?: Entry["suggestion"]) =>
   entries.map((entry) => (entry.id === id ? entrySchema.parse({ ...entry, reviewed: true, ...(suggestion ? { suggestion } : {}) }) : entry));

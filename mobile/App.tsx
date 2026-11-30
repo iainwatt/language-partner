@@ -67,6 +67,7 @@ import {
 } from "./src/core/grammar";
 import { addTalkTime, assignEarlierTalkTime } from "./src/core/stats";
 import { spokenInTarget, spokenMessage } from "./src/core/speechText";
+import { untagged, wordTypesIn, type Tag } from "./src/core/tags";
 import { writingSystem } from "./src/core/domain";
 import { grammarAccentRanges } from "./src/core/grammarAccent";
 import { audio } from "./src/services/nativeAudio";
@@ -76,6 +77,7 @@ import {
   summarizeConversation,
   translate,
   reviewPhrase,
+  tagWords,
   conversationOutline,
   conversationScript,
   scriptMeanings,
@@ -243,6 +245,10 @@ function LanguagePartner() {
   }, [rehearsal, liveReading, data, foundMeanings]);
   const [bulkReview, setBulkReview] = useState<{ done: number; found: number; total: number } | null>(null);
   const stopBulkReview = useRef(false);
+  // Tagging the words already in the dictionary, and the kind of word the list is narrowed to.
+  const [bulkTagging, setBulkTagging] = useState<{ done: number; total: number } | null>(null);
+  const stopBulkTagging = useRef(false);
+  const [tagFilter, setTagFilter] = useState<Tag | "">("");
   const latestSaved = useRef<SavedConversation[]>([]);
   latestSaved.current = data?.savedConversations ?? [];
   const [issueSheet, setIssueSheet] = useState<Issue | "new" | null>(null);
@@ -504,7 +510,9 @@ function LanguagePartner() {
     );
     // Quietly check a new phrase is what a native speaker would say. A better
     // version waits on its card; a failed check is simply no suggestion.
-    if (!repeated && input.target === conversation.target)
+    if (!repeated) tagSaved(input);
+    // Not in a video's discussion: its words are the video's, and those are never reviewed.
+    if (!repeated && input.target === conversation.target && !conversation.video)
       void reviewPhrase(input, settings)
         .then((suggestion) => mutate((previous) => {
           const saved = previous.entries.find((entry) => entry.phrase === input.phrase && entry.target === input.target && !entry.reviewed);
@@ -561,13 +569,44 @@ function LanguagePartner() {
       return { ...previous, entries: result.entries, savedConversations: withVideoContext(previous, video) };
     });
     report(repeated ? "Already in your dictionary. Linked to this video." : "Saved to your dictionary and this video.");
-    if (!repeated)
-      void reviewPhrase(input, { ...settings, native: input.native, target: input.target })
-        .then((suggestion) => mutate((previous) => {
-          const saved = previous.entries.find((entry) => entry.phrase === input.phrase && entry.target === input.target && !entry.reviewed);
-          return saved ? { ...previous, entries: markReviewed(previous.entries, saved.id, suggestion) } : previous;
-        }))
-        .catch(() => {});
+    // No check for natural wording here: the phrase is how the video's speakers said it.
+    if (!repeated) tagSaved(input);
+  }
+  // Quietly tag a word just saved: what it is, and the form it is in. A failed
+  // request leaves it untagged, for the Dictionary's "tag them" job to pick up.
+  function tagSaved(input: DictionaryInput) {
+    if (settings.mode !== "api") return;
+    void tagWords([input], { ...settings, native: input.native, target: input.target })
+      .then(([tags]) => (tags ? mutate((previous) => ({ ...previous, entries: previous.entries.map((entry) =>
+        entry.phrase === input.phrase && entry.target === input.target && entry.tags === undefined ? { ...entry, tags } : entry) })) : undefined))
+      .catch(() => {});
+  }
+  // Tag every word that has no tags yet, a batch at a time, one language at a
+  // time. Each batch is saved as it arrives, so stopping part-way loses nothing.
+  async function tagDictionary() {
+    const waiting = untagged(data!.entries);
+    if (!waiting.length || bulkTagging) return;
+    stopBulkTagging.current = false;
+    let done = 0;
+    setBulkTagging({ done, total: waiting.length });
+    try {
+      for (const pair of [...new Set(waiting.map((entry) => `${entry.native}|${entry.target}`))]) {
+        const words = waiting.filter((entry) => `${entry.native}|${entry.target}` === pair);
+        for (let at = 0; at < words.length && !stopBulkTagging.current; at += 25) {
+          const batch = words.slice(at, at + 25);
+          const tags = await tagWords(batch, { ...settings, native: batch[0].native, target: batch[0].target });
+          const found = new Map(batch.flatMap((entry, index) => (tags[index] ? [[entry.id, tags[index]!] as const] : [])));
+          if (found.size) await mutate((previous) => ({ ...previous, entries: previous.entries.map((entry) => (found.has(entry.id) ? { ...entry, tags: found.get(entry.id) } : entry)) }));
+          done += batch.length;
+          setBulkTagging({ done, total: waiting.length });
+        }
+      }
+    } catch (error: any) {
+      if (isPaywallError(error)) openPaywall();
+      else report(`Tagging stopped: ${error.message ?? String(error)}. What was tagged is saved.`);
+    } finally {
+      setBulkTagging(null);
+    }
   }
   // Check every phrase saved before reviews existed, a couple at a time. Each
   // result is saved as it arrives, so stopping part-way loses nothing.
@@ -1214,6 +1253,7 @@ function LanguagePartner() {
               ? "Paused · ready when you are"
               : "Ready when you are";
   const filtered = data.entries.filter((e) =>
+    (!tagFilter || e.tags?.includes(tagFilter)) &&
     `${e.phrase} ${e.meaning}`
       .toLocaleLowerCase()
       .includes(search.toLocaleLowerCase()),
@@ -1887,6 +1927,33 @@ function LanguagePartner() {
                     <Button small onPress={() => void reviewDictionary()}>Check them now</Button>
                   </>
                 )}
+              </View>
+            )}
+            {settings.mode === "api" && dictionaryReady && (bulkTagging || untagged(data.entries).length > 0) && (
+              <View style={[s.card, { padding: 12, gap: 8, borderRadius: 14 }]}>
+                {bulkTagging ? (
+                  <View style={s.row}>
+                    <ActivityIndicator size="small" color={c.accent} />
+                    <Label style={{ flex: 1 }}>Tagged {bulkTagging.done} of {bulkTagging.total}</Label>
+                    <Button small onPress={() => { stopBulkTagging.current = true; }}>Stop</Button>
+                  </View>
+                ) : (
+                  <>
+                    <Label>
+                      {untagged(data.entries).length} of your words {untagged(data.entries).length === 1 ? "has" : "have"} no tags yet: noun, verb, phrase and so on.
+                    </Label>
+                    <Button small onPress={() => void tagDictionary()}>Tag them now</Button>
+                  </>
+                )}
+              </View>
+            )}
+            {/* Narrow the list to one kind of word. Only kinds you have are offered. */}
+            {wordTypesIn(data.entries).length > 0 && (
+              <View style={s.wrap}>
+                {wordTypesIn(data.entries).map(({ tag, count }) => (
+                  <Button key={tag} small primary={tagFilter === tag}
+                    onPress={() => setTagFilter(tagFilter === tag ? "" : tag)}>{`${tag} ${count}`}</Button>
+                ))}
               </View>
             )}
             <View style={s.row}>

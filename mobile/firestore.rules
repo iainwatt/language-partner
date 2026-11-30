@@ -56,7 +56,7 @@ service cloud.firestore {
     }
     function validEntry(entryId) {
       let d = request.resource.data;
-      return d.keys().hasOnly(['id', 'phrase', 'meaning', 'native', 'target', 'createdAt', 'due', 'interval', 'repetitions', 'history', 'conversationIds', 'example', 'suggestion', 'reviewed'])
+      return d.keys().hasOnly(['id', 'phrase', 'meaning', 'native', 'target', 'createdAt', 'due', 'interval', 'repetitions', 'history', 'conversationIds', 'example', 'suggestion', 'reviewed', 'tags'])
         && d.keys().hasAll(['id', 'phrase', 'meaning', 'native', 'target', 'createdAt', 'due', 'interval', 'repetitions', 'history'])
         && d.id == entryId && entryId.matches('^[a-zA-Z0-9_-]{1,128}$')
         && d.phrase is string && d.phrase.size() > 0 && d.phrase.size() <= 80000
@@ -71,6 +71,7 @@ service cloud.firestore {
         && d.history is list && d.history.size() <= 1000
         && (!('conversationIds' in d) || (d.conversationIds is list && d.conversationIds.size() <= 500))
         && (!('reviewed' in d) || d.reviewed is bool)
+        && (!('tags' in d) || (d.tags is list && d.tags.size() <= 20))
         && (!('suggestion' in d) || (d.suggestion is map && d.suggestion.keys().hasOnly(['phrase', 'reason'])
           && d.suggestion.phrase is string && d.suggestion.phrase.size() > 0 && d.suggestion.phrase.size() <= 600
           && d.suggestion.reason is string && d.suggestion.reason.size() <= 600));
