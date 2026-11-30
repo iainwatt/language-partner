@@ -277,3 +277,41 @@ export const grammarChatSchemaFormat: JsonSchemaFormat = {
     required: (chatSchemaFormat.schema as { required: string[] }).required.filter((name) => name !== "natural" && name !== "meant"),
   },
 };
+
+// The items of a grammar drill, as their writer returns them.
+export const drillItemsSchemaFormat: JsonSchemaFormat = {
+  name: "drill_items",
+  schema: {
+    type: "object",
+    properties: {
+      items: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            use: { type: "string" },
+            sentence: { type: "string" },
+            answer: { type: "string" },
+            said: { type: "string" },
+            translation: { type: "string" },
+          },
+          required: ["use", "sentence", "answer", "said", "translation"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["items"],
+    additionalProperties: false,
+  },
+};
+
+// A reply in a drill whose items are written already also says which item the
+// learner should have next, and the server puts that item under the reply.
+export const drillChatSchemaFormat: JsonSchemaFormat = {
+  name: "drill_reply",
+  schema: {
+    ...grammarChatSchemaFormat.schema,
+    properties: { ...(grammarChatSchemaFormat.schema as { properties: object }).properties, question: { type: ["integer", "null"] } },
+    required: [...(grammarChatSchemaFormat.schema as { required: string[] }).required, "question"],
+  },
+};

@@ -1,0 +1,80 @@
+// A grammar drill's items. They are written in a batch by the writer, ahead of
+// the session, so that between them they mix genders, number and adjectives;
+// the coach then only gives them and marks the answers. An item is a sentence
+// with the words to change in brackets, in their dictionary form, which the
+// learner says aloud with those words in the right form.
+import { z } from "zod";
+
+export const drillItemSchema = z.object({
+  // What the item practises, in a few words of the learner's language.
+  use: z.string().trim().max(120),
+  // The sentence, with the words to change in brackets.
+  sentence: z.string().trim().min(1).max(300),
+  // Those words as they should be said.
+  answer: z.string().trim().min(1).max(200),
+  // The whole sentence as it should be said.
+  said: z.string().trim().min(1).max(300),
+  // The sentence in the learner's language.
+  translation: z.string().trim().max(300),
+});
+export type DrillItem = z.infer<typeof drillItemSchema>;
+
+// How many items are written at a time, and how few may be left before more are written.
+export const drillBatch = 20;
+export const drillLow = 3;
+
+const drillsHeading = "DRILLS, EASIEST FIRST";
+const examplesHeading = "EXAMPLES OF AN ITEM";
+
+// The lesson as the writer of the items is given it: the kinds of item, but
+// not the single cue each kind had when the coach made the items up itself.
+export function lessonForWriter(prompt: string): string {
+  return prompt.split("\n")
+    .filter((line) => !/^(Item|Answer): /.test(line))
+    // A kind's name is kept; how the coach used to cue it is not.
+    .map((line) => (/^\d+\. /.test(line) ? line.split(". ").slice(0, 2).join(". ") : line))
+    .join("\n").replace(drillsHeading, "KINDS OF ITEM, IN ORDER");
+}
+// The lesson as the coach is given it once the items are written: what the
+// session drills, the reminder and the one mistake to correct.
+export function lessonForCoach(prompt: string): string {
+  return prompt.split(/\n\n(?=[A-Z][A-Z ,]+\n)/).filter((part) => !part.startsWith(drillsHeading) && !part.startsWith(examplesHeading)).join("\n\n");
+}
+// The lesson as the coach is given it when no items could be written and it
+// makes them up as it goes: without the examples of a written item.
+export function lessonWithoutExamples(prompt: string): string {
+  return prompt.split(/\n\n(?=[A-Z][A-Z ,]+\n)/).filter((part) => !part.startsWith(examplesHeading)).join("\n\n");
+}
+
+const flat = (text: string) => text.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+// The items worth giving, of those the writer returned. An item must have
+// words in brackets to change and a whole sentence without any. One whose
+// words are said just as they stand in the brackets drills nothing, and is
+// dropped, unless the session is one where that can be the right answer (the
+// accusative leaves many nouns as they are).
+export function soundItems(written: unknown, unchangedAllowed = false): DrillItem[] {
+  const items: DrillItem[] = [];
+  for (const raw of Array.isArray(written) ? written : []) {
+    const parsed = drillItemSchema.safeParse(raw);
+    if (!parsed.success) continue;
+    const item = parsed.data;
+    if (!/\([^()]+\)/.test(item.sentence) || /[()]/.test(item.said)) continue;
+    if (!unchangedAllowed && flat(item.sentence) === flat(item.said)) continue;
+    if (items.some((other) => flat(other.said) === flat(item.said))) continue;
+    items.push(item);
+  }
+  return items;
+}
+
+// An item as the learner sees it: what it practises, when that has changed
+// since the item before, then the sentence with its answer in brackets after
+// it, and under it the translation unless the learner has turned that off.
+export function itemBlock(item: DrillItem, before: DrillItem | undefined, help: boolean): string {
+  return [
+    ...(item.use && item.use !== before?.use ? [item.use] : []),
+    "Exercise:",
+    `${item.sentence} (${item.answer})`,
+    ...(help && item.translation ? [item.translation] : []),
+  ].join("\n");
+}

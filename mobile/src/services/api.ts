@@ -1,3 +1,4 @@
+import type { DrillItem } from "../core/drills";
 import { knownTags, type Tag } from "../core/tags";
 import type { RoleplayPractice } from "../core/roleplayTypes";
 import { httpsCallable } from "firebase/functions";
@@ -67,6 +68,9 @@ export async function replyWithCorrections(
   // In a video's discussion: the questions prepared for the video, which the
   // partner takes the learner through, and the numbers of those already asked.
   coach?: { questions: string[]; asked: number[] },
+  // In a grammar drill whose items are written: the item in front of the
+  // learner and the one after it. The reply says which was put under it.
+  drill?: { current?: DrillItem & { number: number }; next?: DrillItem & { number: number } },
 ): Promise<{ text: string; corrections?: string; meant?: string; speaker?: "male" | "female"; question?: number }> {
   if (settings.mode === "demo" && video) return { text: "Sign in to talk about this video with your partner." };
   if (settings.mode === "demo") return { text: await demoOrRoleplay(messages, settings, grammar, roleplay) };
@@ -81,6 +85,7 @@ export async function replyWithCorrections(
     ...(video && coach?.questions.length ? { videoQuestions: coach.questions.slice(0, 40).map((question) => question.slice(0, 600)), ...(coach.asked.length ? { videoAsked: coach.asked } : {}) } : {}),
     ...(practice ? { practice } : {}),
     ...(grammar ? { grammar } : {}),
+    ...(grammar && drill && (drill.current || drill.next) ? { drill } : {}),
     ...(roleplay ? { roleplay } : {}),
     ...(video ? { video } : {}),
   });
@@ -111,6 +116,15 @@ export async function videoQuestions(
     words: saved.filter((phrase) => phrase.trim()).slice(0, 150).map((phrase) => ({ phrase: phrase.trim().slice(0, 300), meaning: "" })),
     ...(asked.length ? { asked: asked.slice(-60).map((question) => question.slice(0, 600)) } : {}),
   }, writerTimeout)).videoQuestions ?? [];
+}
+// The items of a grammar drill, written in one go by the writer. `asked` is
+// the sentences the learner has had already, when more are wanted.
+export async function drillItems(settings: Settings, grammar: GrammarPractice, asked: string[] = []): Promise<DrillItem[]> {
+  if (settings.mode !== "api") return [];
+  return (await call<{ drillItems?: DrillItem[] }>({
+    action: "drillItems", settings, grammar,
+    ...(asked.length ? { asked: asked.slice(-200).map((sentence) => sentence.slice(0, 300)) } : {}),
+  }, writerTimeout)).drillItems ?? [];
 }
 function finished(result: { text: string; corrections?: string; meant?: string; speaker?: "male" | "female"; question?: number }) {
   // The app shows plain text, so emphasis markers a model adds anyway are dropped.

@@ -18,10 +18,11 @@ import { bundledGrammarTopics, grammarPracticeSchema } from "../mobile/src/core/
 import { spokenMessage } from "../mobile/src/core/speechText";
 import { coachHints, readHint, transcriptWithHighlights, videoSchema, type CoachQuestion } from "../mobile/src/core/videos";
 import { chatInstruction, llmRequestSchema, parseKeys } from "../mobile/server/llm";
-import { chatPrompts, chatPromptVersion, grammarPrompts, grammarPromptVersion, stepPrompts, stepPromptVersion, tagsPrompts, tagsPromptVersion } from "../mobile/server/prompts";
+import { chatPrompts, chatPromptVersion, drillPrompts, drillPromptVersion, grammarPrompts, grammarPromptVersion, stepPrompts, stepPromptVersion, tagsPrompts, tagsPromptVersion } from "../mobile/server/prompts";
 import { allTags, knownTags, wordTypes } from "../mobile/src/core/tags";
+import { drillBatch, itemBlock, lessonForWriter, soundItems } from "../mobile/src/core/drills";
 import { generate } from "../mobile/server/providers";
-import { chatSchemaFormat, grammarChatSchemaFormat, videoQuestionsSchemaFormat, wordTagsSchemaFormat } from "../mobile/server/schemas";
+import { chatSchemaFormat, drillItemsSchemaFormat, grammarChatSchemaFormat, videoQuestionsSchemaFormat, wordTagsSchemaFormat } from "../mobile/server/schemas";
 import { judge } from "../mobile/evals/checks";
 import { russianCases } from "../mobile/evals/cases.ru";
 import { allVideoCases as russianVideoCases } from "../mobile/evals/video.cases.ru";
@@ -102,6 +103,15 @@ const families = {
     wordingFollowsInput: true,
     inputs: grammarTopics.map((topic) => ({ id: topic.id, name: topic.title, about: `${topic.description} Shows the lesson's opening; type what the learner says to see the next turn as well.` })),
     text: (_version: Version, input = "") => (grammarTopics.find((topic) => topic.id === input) ?? grammarTopics[0]).prompt,
+  },
+  // The items of a grammar drill, written in one go for a topic. What is
+  // compared is the writer's prompt; the topic is the input.
+  drill: {
+    name: "Drill items",
+    versions: Object.keys(drillPrompts),
+    current: drillPromptVersion as string,
+    inputs: grammarTopics.filter((topic) => topic.point).map((topic) => ({ id: topic.id, name: topic.title, about: `${topic.description} Writes the ${drillBatch} items a session of this drill opens with.` })),
+    text: (version: Version) => drillPrompts[version as keyof typeof drillPrompts](native, target, drillBatch),
   },
 };
 type Family = keyof typeof families;
@@ -188,6 +198,33 @@ async function runQuestions(prompt: string, input: string) {
       translation: item.translation,
       hints: coachHints({ phrase: "", meaning: "", ...item } as CoachQuestion, saved).split("\n").filter(Boolean).map(readHint),
     })),
+    raw,
+    sent,
+  };
+}
+
+// A drill's items: the writer is given the topic's lesson, as the app gives it.
+function drillRequest(prompt: string, input: string) {
+  const topic = grammarTopics.find((item) => item.id === input && item.point);
+  if (!topic) throw new Error("Choose a drill.");
+  const model = managedModel("drillItems");
+  const settings = { ...managedPartner, ...model, mode: "api" as const, native: "en-US", target: "ru-RU", autoSpeak: false };
+  const messages = [{ role: "user" as const, text: JSON.stringify({ lesson: lessonForWriter(topic.prompt) }) }];
+  const sent: Sent = { model: settings.model, effort: model.effort, format: drillItemsSchemaFormat.name, instruction: prompt, messages };
+  return { topic, settings, model, messages, sent };
+}
+async function runDrill(prompt: string, input: string) {
+  const { topic, settings, model, messages, sent } = drillRequest(prompt, input);
+  const raw = await generate(settings, messages, prompt, keys(), fetch, undefined, { effort: model.effort, format: drillItemsSchemaFormat });
+  const written = (JSON.parse(raw).items ?? []) as { sentence?: string; said?: string }[];
+  const kept = soundItems(written, topic.id.startsWith("accusative"));
+  return {
+    kind: "drill" as const,
+    written: written.length,
+    // Each item as the learner would see it, under a heading when what it practises changes.
+    items: kept.map((item, index) => ({ ...item, shown: itemBlock(item, kept[index - 1], true) })),
+    // Items the app would not give: nothing in brackets, nothing changed, or a repeat.
+    dropped: written.filter((item) => !kept.some((had) => had.said === item.said)).map((item) => `${item.sentence ?? ""} → ${item.said ?? ""}`),
     raw,
     sent,
   };
@@ -305,7 +342,7 @@ createServer(async (request, response) => {
       if (!family || !family.versions.includes(body.version)) return send(response, 404, { error: "No such prompt." });
       const prompt = typeof body.prompt === "string" && body.prompt.trim() ? body.prompt : family.text(body.version, String(body.input ?? ""));
       if (body.family === "grammar") return send(response, 200, grammarRequest(body.version, prompt, String(body.input ?? ""), [{ role: "user", text: startLesson }], body.custom?.help !== false).sent);
-      return send(response, 200, body.family === "chat" ? chatRequest(body.version, prompt, String(body.input ?? ""), body.custom ?? {}).sent : body.family === "tags" ? tagsRequest(prompt, String(body.input ?? "")).sent : questionsRequest(prompt, String(body.input ?? "")).sent);
+      return send(response, 200, body.family === "chat" ? chatRequest(body.version, prompt, String(body.input ?? ""), body.custom ?? {}).sent : body.family === "tags" ? tagsRequest(prompt, String(body.input ?? "")).sent : body.family === "drill" ? drillRequest(prompt, String(body.input ?? "")).sent : questionsRequest(prompt, String(body.input ?? "")).sent);
     }
     if (request.method === "POST" && url.pathname === "/api/run") {
       const body = await read(request);
@@ -313,7 +350,7 @@ createServer(async (request, response) => {
       if (!family || !family.versions.includes(body.version)) return send(response, 404, { error: "No such prompt." });
       const prompt = typeof body.prompt === "string" && body.prompt.trim() ? body.prompt : family.text(body.version, String(body.input ?? ""));
       const started = Date.now();
-      const result = body.family === "grammar" ? await runGrammar(body.version, prompt, String(body.input ?? ""), String(body.custom?.turn ?? ""), body.custom?.help !== false) : body.family === "chat" ? await runChat(body.version, prompt, String(body.input ?? ""), body.custom ?? {}) : body.family === "tags" ? await runTags(prompt, String(body.input ?? "")) : await runQuestions(prompt, String(body.input ?? ""));
+      const result = body.family === "grammar" ? await runGrammar(body.version, prompt, String(body.input ?? ""), String(body.custom?.turn ?? ""), body.custom?.help !== false) : body.family === "chat" ? await runChat(body.version, prompt, String(body.input ?? ""), body.custom ?? {}) : body.family === "tags" ? await runTags(prompt, String(body.input ?? "")) : body.family === "drill" ? await runDrill(prompt, String(body.input ?? "")) : await runQuestions(prompt, String(body.input ?? ""));
       return send(response, 200, { ...result, seconds: Math.round((Date.now() - started) / 100) / 10 });
     }
     send(response, 404, { error: "Not found." });

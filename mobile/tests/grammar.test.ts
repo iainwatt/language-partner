@@ -247,7 +247,7 @@ test("the Russian case topics are drills that say exactly what they practise", a
     // An item is something to answer aloud, never a sentence with a gap.
     assert.doesNotMatch(topic.prompt, /_{2,}|\.\.\.|…/, topic.id);
     assert.match(topic.prompt, /THE ONLY MISTAKE TO CORRECT\n.+/, topic.id);
-    assert.ok(topic.prompt.length <= 2000, topic.id);
+    assert.ok(topic.prompt.length <= 2600, topic.id);
   }
   const prompt = (id: string) => topics.find((topic) => topic.id === id)!.prompt;
   // The verbs of motion topics hold what the ticket listed for each case.

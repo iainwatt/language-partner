@@ -202,6 +202,15 @@ function show(index, result) {
         <td>${(word.forms ?? []).map((tag) => `<span class="tag form">${escape(tag)}</span>`).join(" ") || "<span class='tr'>–</span>"}</td></tr>`).join("")}
       </tbody></table>
       <details><summary>Exactly what the model returned</summary><pre>${escape(result.raw)}</pre></details>`;
+  } else if (result.kind === "drill") {
+    const uses = [...new Set(result.items.map((item) => item.use))];
+    out.innerHTML = `
+      <h3>${result.items.length} items over ${uses.length} uses · ${result.dropped.length} of the ${result.written} written dropped</h3>
+      <ol>${result.items.map((item) => `<li>${item.shown.startsWith("Exercise:") ? "" : `<div class="tr"><b>${escape(item.use)}</b></div>`}
+        <div class="q">${escape(item.sentence)} <span class="tr">(${escape(item.answer)})</span></div>
+        <div class="spoken">${escape(item.said)}</div><div class="tr">${escape(item.translation)}</div></li>`).join("")}</ol>
+      ${result.dropped.length ? `<h3>Dropped: nothing in brackets, nothing to change, or a repeat</h3><ul>${result.dropped.map((line) => `<li>${escape(line)}</li>`).join("")}</ul>` : ""}
+      <details><summary>Exactly what the model returned</summary><pre>${escape(result.raw)}</pre></details>`;
   } else
     out.innerHTML = `
       <h3>${result.questions.length} questions · ${result.questions.reduce((sum, item) => sum + item.hints.length, 0)} hints · ${result.highlighted} phrases highlighted</h3>

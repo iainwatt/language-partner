@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { itemBlock, lessonForCoach, lessonForWriter, lessonWithoutExamples, soundItems } from "../src/core/drills";
+import { bundledGrammarTopics, grammarPracticeSchema } from "../src/core/grammar";
+import { spokenMessage } from "../src/core/speechText";
+import { chatInstruction, executeLlm, llmRequestSchema } from "../server/llm";
+import { drillPrompt } from "../server/prompts";
+
+const topic = bundledGrammarTopics("ru-RU").find(({ id }) => id === "instrumental-uses")!;
+const friend = { use: "With: с + instrumental", sentence: "Я хожу в кино с (старый друг).", answer: "со старым другом", said: "Я хожу в кино со старым другом.", translation: "I go to the cinema with an old friend." };
+const guys = { use: "With: с + instrumental", sentence: "Ты учился с (эти ребята).", answer: "с этими ребятами", said: "Ты учился с этими ребятами.", translation: "You studied with these guys." };
+const pen = { use: "Tool", sentence: "Она пишет (красная ручка).", answer: "красной ручкой", said: "Она пишет красной ручкой.", translation: "She writes with a red pen." };
+const settings = { native: "en-US", target: "ru-RU", provider: "openai", model: "gpt-5.4-mini", mode: "api", autoSpeak: false } as const;
+const turn = (text: string, role = "user") => ({ id: text, role, text, final: true, createdAt: "" });
+const answering = (text: string) => async () => Response.json({ output: [{ content: [{ type: "output_text", text }] }] });
+
+test("a drill's items are written for it: sentences with the words to change in brackets", async () => {
+  // The writer is told the aim and the form of an item, and is given the lesson without the cues the coach once used.
+  const prompt = drillPrompt("English", "Русский", 20);
+  assert.match(prompt, /many chances to put nouns and adjectives into the right form/);
+  assert.match(prompt, /with the words to change in brackets in their dictionary form/);
+  assert.match(prompt, /a mixture of masculine, feminine, neuter and plural nouns, most of them with an adjective/);
+  const forWriter = lessonForWriter(topic.prompt);
+  assert.doesNotMatch(forWriter, /^(Item|Answer): /m);
+  assert.match(forWriter, /KINDS OF ITEM, IN ORDER\n1\. With someone\n2\. Tool\n3\. Being and becoming\n4\. Verbs\n5\. Place\n/);
+  assert.match(forWriter, /EXAMPLES OF AN ITEM\nЯ хожу в кино с \(старый друг\)\. → Я хожу в кино со старым другом\./);
+  assert.match(forWriter, /Важно общаться с \(местное население\)/);
+  // The coach is given neither the kinds of item nor the examples once the items are written.
+  const forCoach = lessonForCoach(topic.prompt);
+  assert.doesNotMatch(forCoach, /DRILLS, EASIEST FIRST|EXAMPLES OF AN ITEM|Item: /);
+  assert.match(forCoach, /REMINDER, TO SHOW AS IT IS WRITTEN\nCase Endings \(noun, adjective\)\n[\s\S]+\n\nUse Cases\n[\s\S]+THE ONLY MISTAKE TO CORRECT/);
+  assert.match(lessonWithoutExamples(topic.prompt), /DRILLS, EASIEST FIRST/);
+  assert.doesNotMatch(lessonWithoutExamples(topic.prompt), /EXAMPLES OF AN ITEM/);
+
+  // An item with nothing in brackets, one whose words do not change, and a repeat are dropped.
+  const unchanged = { ...pen, sentence: "Я читаю (новый журнал).", answer: "новый журнал", said: "Я читаю новый журнал." };
+  assert.deepEqual(soundItems([friend, { ...guys, sentence: "Ты учился с этими ребятами." }, unchanged, friend, pen, { use: "x" }, "no"]), [friend, pen]);
+  // In the accusative the words can rightly stay as they are.
+  assert.deepEqual(soundItems([unchanged], true), [unchanged]);
+  assert.deepEqual(soundItems("nothing"), []);
+
+  const request = llmRequestSchema.parse({ action: "drillItems", settings, grammar: grammarPracticeSchema.parse(topic), asked: [friend.sentence] });
+  let sent = "";
+  const result: any = await executeLlm(request as any, { openai: "test-secret" }, async (_url, options) => {
+    sent = String(options?.body);
+    return answering(JSON.stringify({ items: [friend, unchanged, pen] }))();
+  });
+  assert.deepEqual(result.drillItems, [friend, pen]);
+  assert.match(sent, /asked/);
+  await assert.rejects(executeLlm(request as any, { openai: "test-secret" }, answering(JSON.stringify({ items: [unchanged] }))), /could not be prepared/);
+});
+
+test("the coach of a drill marks the answer and names the next item, which is shown as it was written", async () => {
+  // What the learner sees: what the item practises when that changes, the answer in brackets, the translation unless it is off.
+  assert.equal(itemBlock(friend, undefined, true), "With: с + instrumental\nExercise:\nЯ хожу в кино с (старый друг). (со старым другом)\nI go to the cinema with an old friend.");
+  assert.equal(itemBlock(guys, friend, true), "Exercise:\nТы учился с (эти ребята). (с этими ребятами)\nYou studied with these guys.");
+  assert.equal(itemBlock(pen, guys, false), "Tool\nExercise:\nОна пишет (красная ручка). (красной ручкой)");
+
+  const request = (messages: object[], drill: object, extra: object = {}) => llmRequestSchema.parse({ action: "generate", settings: { ...settings, ...extra }, messages, grammar: grammarPracticeSchema.parse(topic), drill });
+  const opening = request([turn("Start")], { next: { ...friend, number: 1 } });
+  const first = chatInstruction(opening as any);
+  assert.match(first, /THE ITEMS are written already and the app shows them, so never write an item yourself/);
+  assert.match(first, /The learner has no item yet\. The first is number 1\. Set "question" to the number of the item the learner should have under your reply: 1 to begin\./);
+  assert.match(first, /show the lesson's reminder exactly as it is written/);
+  assert.doesNotMatch(first, /DRILLS, EASIEST FIRST|EXAMPLES OF AN ITEM|ITEM FORMAT/);
+  // A drill opens with its first item whatever number the coach gives.
+  const opened: any = await executeLlm(opening as any, { openai: "test-secret" }, answering(JSON.stringify({ reply: "This session drills the instrumental.\n\nCase Endings", corrections: [], misheard: [], speaker: null, question: null })));
+  assert.equal(opened.text, `This session drills the instrumental.\n\nCase Endings\n\n${itemBlock(friend, undefined, true)}`);
+  assert.equal(opened.question, 1);
+  // Of the opening only the sentence is read out: not its answer, and not the translation.
+  const chat = { target: "ru-RU", native: "en-US", grammar: {} };
+  assert.equal(spokenMessage(opened.text, chat, true), "Я хожу в кино с (старый друг).");
+
+  const later = request([turn("Start"), turn(opened.text, "assistant"), turn("Я хожу в кино со старым другом")], { current: { ...friend, number: 1 }, next: { ...guys, number: 2 } }, { grammarHelp: false });
+  const second = chatInstruction(later as any);
+  assert.match(second, /The learner has this item in front of them: \{"number":1,"sentence":"Я хожу в кино с \(старый друг\)\.","said":"Я хожу в кино со старым другом\."\}\. The one after it is number 2\./);
+  assert.match(second, /2 once they have had a go at the one in front of them, right or wrong; 1 again if they asked about it/);
+  const reply = (question: number | null) => executeLlm(later as any, { openai: "test-secret" }, answering(JSON.stringify({ reply: "Right.", corrections: [], misheard: [], speaker: null, question }))) as Promise<any>;
+  // The next item, without its heading (the same use) and without a translation (turned off).
+  assert.deepEqual(await reply(2), { text: "Right.\n\nExercise:\nТы учился с (эти ребята). (с этими ребятами)", question: 2 });
+  // The same item again, or none.
+  assert.deepEqual(await reply(1), { text: "Right.\n\nWith: с + instrumental\nExercise:\nЯ хожу в кино с (старый друг). (со старым другом)", question: 1 });
+  assert.deepEqual(await reply(null), { text: "Right." });
+  assert.deepEqual(await reply(7), { text: "Right." });
+
+  // With no item left the coach is told to close the session.
+  const last = chatInstruction(request([turn("Start"), turn("x", "assistant"), turn("y")], { current: { ...pen, number: 3 } }) as any);
+  assert.match(last, /There are no more items after it\..+null, as there are no more/);
+  assert.match(last, /say in one line of English that the session is finished/);
+});

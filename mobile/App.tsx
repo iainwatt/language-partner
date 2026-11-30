@@ -70,10 +70,12 @@ import { spokenInTarget, spokenMessage } from "./src/core/speechText";
 import { untagged, wordTypesIn, type Tag } from "./src/core/tags";
 import { writingSystem } from "./src/core/domain";
 import { grammarAccentRanges } from "./src/core/grammarAccent";
+import { drillLow, type DrillItem } from "./src/core/drills";
 import { audio } from "./src/services/nativeAudio";
 import {
   reply,
   replyWithCorrections,
+  drillItems,
   summarizeConversation,
   translate,
   reviewPhrase,
@@ -706,6 +708,7 @@ function LanguagePartner() {
       // In a video's discussion the partner is the coach: it has the questions
       // written for the video and takes the learner through them.
       const prepared = conversation.video ? coachQuestionsOf(conversation) : [];
+      const drill = conversation.grammar?.point && conversation.drill?.items.length ? conversation.drill : undefined;
       const { text: answer, corrections, meant, speaker, question: number } = await replyWithCorrections(
         messages,
         settings,
@@ -721,6 +724,11 @@ function LanguagePartner() {
         // In an ordinary chat the partner is told what the learner has saved in it.
         conversation.video ? undefined : contextEntries(data!.entries, contextId(conversation)),
         prepared.length ? { questions: prepared.map((item) => item.question), asked: askedNumbers(conversation) } : undefined,
+        // In a drill the coach marks the item in front of the learner and says which comes next.
+        drill ? {
+          ...(drill.given ? { current: { ...drill.items[drill.given - 1], number: drill.given } } : {}),
+          ...(drill.items[drill.given] ? { next: { ...drill.items[drill.given], number: drill.given + 1 } } : {}),
+        } : undefined,
       );
       const replyId = id();
       // The coach says which question it asked; that question's hints go under the reply.
@@ -745,6 +753,11 @@ function LanguagePartner() {
       ]);
       if (asked)
         await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id !== conversation.id ? item : withQuestionAsked(item, number!))) }));
+      // The learner was given the next item of the drill: more are written when few are left.
+      if (drill && number === drill.given + 1) {
+        await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === conversation.id && item.drill ? { ...item, drill: { ...item.drill, given: number } } : item)) }));
+        if (drill.items.length - number <= drillLow) void moreDrillItems({ ...conversation, drill });
+      }
       afterReply(conversation, replyId, answer);
       if (spoke.current && settings.autoSpeak)
         await audio.play("chat", spokenMessage(answer, conversation), conversation.target);
@@ -852,6 +865,19 @@ function LanguagePartner() {
         : { ...item, messages: item.messages.map((message) => (message.id === messageId && message.hints ? { ...message, hints: withHintSaved(message.hints, phrase) } : message)) })),
     }));
     report("Saved to your dictionary and this video.");
+  }
+  // More items for a drill that is running low, different from those it has.
+  async function moreDrillItems(chat: Conversation) {
+    if (!chat.grammar || !chat.drill || settings.mode !== "api" || chat.drill.items.length >= 380 || preparing.current.has(chat.id)) return;
+    preparing.current.add(chat.id);
+    try {
+      const more = await drillItems({ ...settings, native: chat.native, target: chat.target }, chat.grammar, chat.drill.items.map((item) => item.sentence));
+      await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === chat.id && item.drill
+        ? { ...item, drill: { ...item.drill, items: [...item.drill.items, ...more.filter((added) => !item.drill!.items.some((had) => had.said === added.said))].slice(0, 400) } }
+        : item)) }));
+    } catch {} finally {
+      preparing.current.delete(chat.id);
+    }
   }
   // Have the questions for a video written, once, with their hints, and keep
   // them with its discussion. Returns the discussion with them, or as it was
@@ -1016,11 +1042,20 @@ function LanguagePartner() {
       native: next.native,
       target: next.target,
     };
-    const answer = await reply(
+    // A drill's items are written before it opens, different from any it had
+    // before. If they cannot be written the coach makes items up as it goes.
+    let items: DrillItem[] = [];
+    if (next.grammar.point && openingSettings.mode === "api")
+      try {
+        items = await drillItems(openingSettings, next.grammar, next.drill?.items.map((item) => item.sentence));
+      } catch {}
+    const { text: answer, question: first } = await replyWithCorrections(
       [startMessage],
       openingSettings,
       undefined,
       next.grammar,
+      undefined, undefined, undefined, false, undefined, undefined,
+      items.length ? { next: { ...items[0], number: 1 } } : undefined,
     );
     await mutate((previous) => ({
       ...previous,
@@ -1028,6 +1063,7 @@ function LanguagePartner() {
         item.id === next.id && !item.messages.length
           ? {
               ...item,
+              ...(items.length ? { drill: { items, given: first === 1 ? 1 : 0 } } : {}),
               messages: [
                 {
                   id: id(),

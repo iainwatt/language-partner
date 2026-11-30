@@ -51,6 +51,38 @@ function reminder(topic: CaseTopic): string {
   return ["Case Endings (noun, adjective)", ...forms, "", heading, ...topic.reference].join("\n");
 }
 
+// What a written item looks like, for the writer of a session's items: a
+// sentence with the words to change in brackets, and the sentence as it is said.
+const examples: Record<string, string[]> = {
+  instrumental: [
+    "Я хожу в кино с (старый друг). → Я хожу в кино со старым другом.",
+    "Ты учился с (эти ребята). → Ты учился с этими ребятами.",
+    "Я ходил в школу с (отличные ребята). → Я ходил в школу с отличными ребятами.",
+    "Важно общаться с (местное население). → Важно общаться с местным населением.",
+    "Я работаю с (абсолютный гений). → Я работаю с абсолютным гением.",
+  ],
+  dative: [
+    "Я позвонил (старый друг). → Я позвонил старому другу.",
+    "Она помогает (младшая сестра). → Она помогает младшей сестре.",
+    "Мы написали (новые соседи). → Мы написали новым соседям.",
+  ],
+  genitive: [
+    "У меня нет (свободное время). → У меня нет свободного времени.",
+    "Это машина (моя старшая сестра). → Это машина моей старшей сестры.",
+    "В городе много (красивые парки). → В городе много красивых парков.",
+  ],
+  accusative: [
+    "Я читаю (интересная книга). → Я читаю интересную книгу.",
+    "Мы встретили (старый друг). → Мы встретили старого друга.",
+    "Я хорошо знаю (эти люди). → Я хорошо знаю этих людей.",
+  ],
+  prepositional: [
+    "Мы живём в (большой город). → Мы живём в большом городе.",
+    "Он рассказал о (новая работа). → Он рассказал о новой работе.",
+    "Они говорят о (старые друзья). → Они говорят о старых друзьях.",
+  ],
+};
+
 function prompt(topic: CaseTopic): string {
   return `WHAT THIS SESSION DRILLS
 ${topic.point}
@@ -60,6 +92,9 @@ ${reminder(topic)}
 
 DRILLS, EASIEST FIRST
 ${topic.drills.map((drill, index) => `${index + 1}. ${drill.name}. ${drill.how}\nItem: ${drill.item}\nAnswer: ${drill.answer}`).join("\n")}
+
+EXAMPLES OF AN ITEM
+${examples[topic.id.split("-")[0]].join("\n")}
 
 THE ONLY MISTAKE TO CORRECT
 ${topic.mistake}`;
