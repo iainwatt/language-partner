@@ -62,11 +62,13 @@ test("the coach of a drill marks the answer and names the next item, which is sh
   const first = chatInstruction(opening as any);
   assert.match(first, /THE ITEMS are written already and the app shows them, so never write an item yourself/);
   assert.match(first, /The learner has no item yet\. The first is number 1\. Set "question" to the number of the item the learner should have under your reply: 1 to begin\./);
-  assert.match(first, /show the lesson's reminder exactly as it is written/);
-  assert.doesNotMatch(first, /DRILLS, EASIEST FIRST|EXAMPLES OF AN ITEM|ITEM FORMAT/);
-  // A drill opens with its first item whatever number the coach gives.
-  const opened: any = await executeLlm(opening as any, { openai: "test-secret" }, answering(JSON.stringify({ reply: "This session drills the instrumental.\n\nCase Endings", corrections: [], misheard: [], speaker: null, question: null })));
-  assert.equal(opened.text, `This session drills the instrumental.\n\nCase Endings\n\n${itemBlock(friend, undefined, true)}`);
+  assert.doesNotMatch(first, /DRILLS, EASIEST FIRST|EXAMPLES OF AN ITEM|ITEM FORMAT|FIRST TURN/);
+  // A drill opens with its reminder and its first item exactly as they are written, the case's endings first:
+  // the model is not asked. The reminder is the server's own, whatever copy of the lesson the app sent.
+  const stale = llmRequestSchema.parse({ ...opening, grammar: { ...(opening as any).grammar, reminder: "An old card.", prompt: "An old lesson." } });
+  const opened: any = await executeLlm(stale as any, { openai: "test-secret" }, async () => { throw new Error("The model was asked."); });
+  assert.equal(opened.text, `${topic.reminder}\n\n${itemBlock(friend, undefined, true)}`);
+  assert.match(opened.text, /^Case Endings \(noun, adjective\)\nm\/n: -ом\/-ем, -ым\/-им\n[\s\S]+\n\nUse Cases\nWith: с другом \(with a friend\)\n/);
   assert.equal(opened.question, 1);
   // Of the opening only the sentence is read out: not its answer, and not the translation.
   const chat = { target: "ru-RU", native: "en-US", grammar: { point: "x" } };

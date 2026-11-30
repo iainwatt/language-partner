@@ -62,6 +62,7 @@ import {
 } from "./src/core/domain";
 import {
   bundledGrammarTopics,
+  withBundledDrills,
   makeGrammarConversation,
   type GrammarTopic,
 } from "./src/core/grammar";
@@ -405,7 +406,7 @@ function LanguagePartner() {
         grammarLanguage,
         (topics, connected) => {
           if (!connected) return;
-          setGrammarTopics(topics.length ? topics : fallback);
+          setGrammarTopics(topics.length ? withBundledDrills(topics, fallback) : fallback);
           setGrammarReady(true);
         },
         () => {

@@ -401,6 +401,13 @@ Begin with predictable -ами/-ями forms and familiar с phrases. Add adject
   ...russianCaseTopics,
 ] as const;
 
+// The drills are part of the app: the copy that came with it is used whatever
+// the cloud holds, so that a change to one never waits on the cloud's copy
+// being brought up to date.
+export function withBundledDrills(cloud: GrammarTopic[], bundled: GrammarTopic[]): GrammarTopic[] {
+  const drills = bundled.filter((topic) => topic.point);
+  return [...cloud.filter((topic) => !drills.some((drill) => drill.id === topic.id)), ...drills].sort((a, b) => a.order - b.order);
+}
 export function bundledGrammarTopics(language: string): GrammarTopic[] {
   const topics = language === "ru-RU"
     ? russianStarterTopics

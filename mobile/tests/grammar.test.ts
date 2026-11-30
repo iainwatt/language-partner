@@ -252,6 +252,13 @@ test("the Russian case topics are drills that say exactly what they practise", a
     assert.match(topic.prompt, /THE ONLY MISTAKE TO CORRECT\n.+/, topic.id);
     assert.ok(topic.prompt.length <= 2600, topic.id);
   }
+  // The drills that came with the app are used whatever copy of them the cloud holds; other topics are the cloud's.
+  const { withBundledDrills } = await import("../src/core/grammar");
+  const cloud = [{ ...topics.find((topic) => topic.id === "genitive-uses")!, reminder: "An old card." }, { ...topics[0], title: "From the cloud" }];
+  const merged = withBundledDrills(cloud, topics);
+  assert.equal(merged.find((topic) => topic.id === "genitive-uses")!.reminder.startsWith("Case Endings"), true);
+  assert.equal(merged.find((topic) => topic.id === topics[0].id)!.title, "From the cloud");
+  assert.equal(merged.filter((topic) => topic.point).length, 20);
   const prompt = (id: string) => topics.find((topic) => topic.id === id)!.prompt;
   // The verbs of motion topics hold what the ticket listed for each case.
   for (const part of ["к врачу", "к дому", "подойти к окну", "прийти в офис"]) assert.ok(prompt("dative-motion").includes(part), part);
