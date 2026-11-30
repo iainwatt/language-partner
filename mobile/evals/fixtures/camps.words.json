@@ -1,0 +1,834 @@
+[
+ {
+  "phrase": "откровением",
+  "meaning": "revelation",
+  "example": {
+   "text": "и потому что для нас было откровением, или для нас было удивлением, что вообще-то не во всех странах есть детские лагеря.",
+   "translation": "and because it was a revelation to us, or a surprise to us, that in fact not all countries have children’s camps."
+  }
+ },
+ {
+  "phrase": "удивлением",
+  "meaning": "surprise",
+  "example": {
+   "text": "и потому что для нас было откровением, или для нас было удивлением, что вообще-то не во всех странах есть детские лагеря.",
+   "translation": "and because it was a revelation to us, or it was a surprise to us, that in fact not all countries have children’s summer camps."
+  }
+ },
+ {
+  "phrase": "массового явления",
+  "meaning": "a mass phenomenon",
+  "example": {
+   "text": "Ну то есть, я бы сказал так: в большинстве стран нет детских лагерей как, такого, массового явления. Да?",
+   "translation": "So, I’d put it this way: in most countries, children’s camps aren’t really, like, a массовое phenomenon. Right?"
+  }
+ },
+ {
+  "phrase": "моё предположение",
+  "meaning": "my assumption",
+  "example": {
+   "text": "Юля: Мне сложно сказать про большинство, но… \nМакс: Это моё предположение.",
+   "translation": "Yulia: It’s hard for me to say about the majority, but…\nMax: That’s my assumption."
+  }
+ },
+ {
+  "phrase": "Удивительно",
+  "meaning": "Amazing",
+  "example": {
+   "text": "Юля: Удивительно, что во всех языках какие-то есть ассоциации.",
+   "translation": "Yulia: It’s amazing that there are some associations in every language."
+  }
+ },
+ {
+  "phrase": "дневного пребывания",
+  "meaning": "daytime attendance",
+  "example": {
+   "text": "Да, но колония – это то, что мы в русском бы назвали «детский лагерь дневного пребывания» – то есть дети не уезжают никуда,",
+   "translation": "Yes, but a colony is what we would call in Russian a “day camp for children” — that is, the children don’t go away anywhere,"
+  }
+ },
+ {
+  "phrase": "не уезжают никуда",
+  "meaning": "don’t go anywhere",
+  "example": {
+   "text": "Да, но колония – это то, что мы в русском бы назвали «детский лагерь дневного пребывания» – то есть дети не уезжают никуда,",
+   "translation": "Yes, but a colony is what we would call in Russian a “day camp for children” — that is, the children don’t go away anywhere,"
+  }
+ },
+ {
+  "phrase": "вкратце",
+  "meaning": "briefly",
+  "example": {
+   "text": "Макс: Давай тогда, может быть, сначала вкратце расскажем, что такое вообще детский лагерь. Ты говоришь, что это вот не колония в Аргентине, да?",
+   "translation": "Max: Then maybe let's briefly explain first what a children's camp even is. You're saying this isn't a colony in Argentina, right?"
+  }
+ },
+ {
+  "phrase": "колония строгого режима",
+  "meaning": "maximum-security prison",
+  "example": {
+   "text": "Юля: Да.\nМакс: Не колония строгого режима.",
+   "translation": "Yulia: Yes.\nMax: Not a maximum-security penal colony."
+  }
+ },
+ {
+  "phrase": "вожатые",
+  "meaning": "counselors",
+  "example": {
+   "text": "и с ними всё время находятся педагоги. Педагоги, которые работают в лагере, называются «вожатые».",
+   "translation": "and teachers are with them all the time. The teachers who work at the camp are called “counselors.”"
+  }
+ },
+ {
+  "phrase": "прослеживается",
+  "meaning": "is evident",
+  "example": {
+   "text": "Макс: Есть большое количество фильмов, где эта тема прослеживается.",
+   "translation": "Max: There are a large number of films in which this theme is evident."
+  }
+ },
+ {
+  "phrase": "боюсь запутать",
+  "meaning": "I'm afraid I'll confuse you",
+  "example": {
+   "text": "Юля: Слушай, глобально не подскажу, боюсь запутать. В Советском Союзе лагеря начали появляться,",
+   "translation": "Yulia: Listen, I can’t really say at a broad level, I’m afraid I’d confuse you. In the Soviet Union, camps began to appear,"
+  }
+ },
+ {
+  "phrase": "начали появляться",
+  "meaning": "began to appear",
+  "example": {
+   "text": "Юля: Слушай, глобально не подскажу, боюсь запутать. В Советском Союзе лагеря начали появляться,",
+   "translation": "Yulia: Listen, I can’t really say in general, I’m afraid I’ll confuse you. In the Soviet Union, camps began to appear,"
+  }
+ },
+ {
+  "phrase": "с момента основания Советского Союза",
+  "meaning": "since the founding of the Soviet Union",
+  "example": {
+   "text": "ну, практически с момента основания Советского Союза – уже в двадцатые годы появлялись первые лагеря, они назывались «пионерские».",
+   "translation": "Well, practically from the very founding of the Soviet Union — already in the 1920s, the first camps began to appear; they were called “pioneer” camps."
+  }
+ },
+ {
+  "phrase": "в самом начале",
+  "meaning": "at the very beginning",
+  "example": {
+   "text": "Юля: Да. И в самом начале, насколько я понимаю, это были выезды вот этих вот пионерских трудовых отрядов, ну, куда-то на природу.",
+   "translation": "Yulia: Yes. And at the very beginning, as I understand it, these were outings of these pioneer labor detachments, well, somewhere out into nature."
+  }
+ },
+ {
+  "phrase": "выезды",
+  "meaning": "trips",
+  "example": {
+   "text": "Юля: Да. И в самом начале, насколько я понимаю, это были выезды вот этих вот пионерских трудовых отрядов, ну, куда-то на природу.",
+   "translation": "Yulia: Yes. And at the very beginning, as I understand it, these were outings by these pioneer labor squads, well, somewhere out into nature."
+  }
+ },
+ {
+  "phrase": "трудовых отрядов",
+  "meaning": "labor detachments",
+  "example": {
+   "text": "Юля: Да. И в самом начале, насколько я понимаю, это были выезды вот этих вот пионерских трудовых отрядов, ну, куда-то на природу.",
+   "translation": "Yulia: Yes. And at the very beginning, as I understand it, these were trips by these pioneer labor detachments, well, somewhere out into nature."
+  }
+ },
+ {
+  "phrase": "оздоровительный",
+  "meaning": "health-improving",
+  "example": {
+   "text": "Юля: Трудиться, да. А первый лагерь, вот такой больше оздоровительный, появился в 1925 году, и это был «Артек».",
+   "translation": "Yulia: Work, yes. And the first camp, more of a health camp like that, appeared in 1925, and it was “Artek.”"
+  }
+ },
+ {
+  "phrase": "самый знаменитый",
+  "meaning": "the most famous",
+  "example": {
+   "text": "«Артек» – это, наверное, самый знаменитый советский лагерь. Он по сей день существует.",
+   "translation": "“Artek” is probably the most famous Soviet camp. It still exists to this day."
+  }
+ },
+ {
+  "phrase": "по сей день",
+  "meaning": "to this day",
+  "example": {
+   "text": "«Артек» – это, наверное, самый знаменитый советский лагерь. Он по сей день существует.",
+   "translation": "“Alyek” is probably the most famous Soviet camp. It still exists to this day."
+  }
+ },
+ {
+  "phrase": "выдающихся",
+  "meaning": "outstanding",
+  "example": {
+   "text": "И в какой-то момент он был, таким, главным лагерем страны, туда награждали путёвками каких-то выдающихся детей.",
+   "translation": "And at some point it was, like, the country’s main camp; they sent some outstanding children there as rewards with vouchers."
+  }
+ },
+ {
+  "phrase": "награждали",
+  "meaning": "were awarded",
+  "example": {
+   "text": "И в какой-то момент он был, таким, главным лагерем страны, туда награждали путёвками каких-то выдающихся детей.",
+   "translation": "And at some point it was kind of the country’s main camp, where they awarded vouchers to some outstanding children."
+  }
+ },
+ {
+  "phrase": "по значению",
+  "meaning": "in significance",
+  "example": {
+   "text": "Юля: Да, он был первым. Потом появились, ну, примерно такие же по значению «Орлёнок», «Океан» («Океан» во Владивостоке). Но «Артек» был первым.",
+   "translation": "Yulia: Yes, it was the first. Then, well, roughly similar in significance ones appeared: “Orlyonok,” “Ocean” (“Ocean” in Vladivostok). But “Artek” was the first."
+  }
+ },
+ {
+  "phrase": "мероприятий",
+  "meaning": "activities",
+  "example": {
+   "text": "Лагеря на протяжении всего Советского Союза назывались «детские пионерские лагеря», и понятно, что помимо оздоровительных каких-то мероприятий,",
+   "translation": "Camps throughout the entire Soviet Union were called “children’s pioneer camps,” and it is clear that, in addition to various health-improving activities,"
+  }
+ },
+ {
+  "phrase": "идеологическая нагрузка",
+  "meaning": "ideological load",
+  "example": {
+   "text": "игр, там в том числе была большая идеологическая нагрузка. \nМакс: Понятно.",
+   "translation": "games, there was also a heavy ideological load there.  \nMax: I understand."
+  }
+ },
+ {
+  "phrase": "Советский Союз распался",
+  "meaning": "The Soviet Union collapsed",
+  "example": {
+   "text": "А когда Советский Союз распался, слово «пионер» ушло, и лагеря стали называться «детский оздоровительный лагерь».",
+   "translation": "And when the Soviet Union collapsed, the word “pioneer” disappeared, and the camps came to be called “children’s health camp.”"
+  }
+ },
+ {
+  "phrase": "слово «пионерский» ушло",
+  "meaning": "the word “pioneer” disappeared",
+  "example": {
+   "text": "Макс: То есть… Понятно, то есть слово «пионерский» ушло, когда ушёл Советский Союз, по сути.",
+   "translation": "Max: So… I see, so the word “pioneer” disappeared when the Soviet Union disappeared, essentially."
+  }
+ },
+ {
+  "phrase": "ушёл Советский Союз",
+  "meaning": "the Soviet Union collapsed",
+  "example": {
+   "text": "Макс: То есть… Понятно, то есть слово «пионерский» ушло, когда ушёл Советский Союз, по сути.",
+   "translation": "Max: So… I see, so the word “pioneer” disappeared when the Soviet Union disappeared, essentially."
+  }
+ },
+ {
+  "phrase": "несмотря на",
+  "meaning": "despite the fact that",
+  "example": {
+   "text": "На самом деле, несмотря на то, что слово «пионер» исчезло, и лагеря перестали называться «пионерскими», они сохранили очень многие атрибуты.",
+   "translation": "In fact, despite the word “pioneer” disappearing and the camps no longer being called “pioneer camps,” they retained many attributes."
+  }
+ },
+ {
+  "phrase": "исчезло",
+  "meaning": "disappeared",
+  "example": {
+   "text": "На самом деле, несмотря на то, что слово «пионер» исчезло, и лагеря перестали называться «пионерскими», они сохранили очень многие атрибуты.",
+   "translation": "In fact, despite the fact that the word “pioneer” disappeared and the camps stopped being called “pioneer camps,” they retained many of their attributes."
+  }
+ },
+ {
+  "phrase": "построено огромное количество лагерей",
+  "meaning": "an enormous number of camps were built",
+  "example": {
+   "text": "Во-первых, в Советском Союзе было построено огромное количество лагерей.",
+   "translation": "First of all, an enormous number of camps were built in the Soviet Union."
+  }
+ },
+ {
+  "phrase": "построено",
+  "meaning": "built",
+  "example": {
+   "text": "Во-первых, в Советском Союзе было построено огромное количество лагерей.",
+   "translation": "First of all, a huge number of camps were built in the Soviet Union."
+  }
+ },
+ {
+  "phrase": "детских учреждений",
+  "meaning": "children's institutions",
+  "example": {
+   "text": "Юля: Да, в целом же идея всех вот этих детских учреждений была направлена на то, что: «Родители, фокусируйтесь на труде, а мы позаботимся о ваших детях».",
+   "translation": "Yulia: Yes, in general, the whole idea of all these childcare institutions was aimed at: “Parents, focus on work, and we will take care of your children.”"
+  }
+ },
+ {
+  "phrase": "направлена на",
+  "meaning": "aimed at",
+  "example": {
+   "text": "Юля: Да, в целом же идея всех вот этих детских учреждений была направлена на то, что: «Родители, фокусируйтесь на труде, а мы позаботимся о ваших детях».",
+   "translation": "Yulia: Yes, generally, the idea behind all these childcare institutions was aimed at this: “Parents, focus on work, and we will take care of your children.”"
+  }
+ },
+ {
+  "phrase": "фокусируйтесь на труде",
+  "meaning": "focus on work",
+  "example": {
+   "text": "Юля: Да, в целом же идея всех вот этих детских учреждений была направлена на то, что: «Родители, фокусируйтесь на труде, а мы позаботимся о ваших детях».",
+   "translation": "Yulia: Yes, in general the idea of all these child care institutions was aimed at this: “Parents, focus on work, and we will take care of your children.”"
+  }
+ },
+ {
+  "phrase": "позаботимся о ваших детях",
+  "meaning": "we’ll take care of your children",
+  "example": {
+   "text": "Юля: Да, в целом же идея всех вот этих детских учреждений была направлена на то, что: «Родители, фокусируйтесь на труде, а мы позаботимся о ваших детях».",
+   "translation": "Yulia: Yes, in general, the idea behind all these child care institutions was aimed at this: “Parents, focus on work, and we will take care of your children.”"
+  }
+ },
+ {
+  "phrase": "современное их состояние",
+  "meaning": "their current state",
+  "example": {
+   "text": "Макс: Они реально существовали везде, и, так как – сейчас мы об этом поговорим, про современное их состояние – их было настолько много,",
+   "translation": "Max: They really existed everywhere, and since—now we’ll talk about this, about their modern state—they were so many,"
+  }
+ },
+ {
+  "phrase": "их было настолько много",
+  "meaning": "there were so many of them",
+  "example": {
+   "text": "Макс: Они реально существовали везде, и, так как – сейчас мы об этом поговорим, про современное их состояние – их было настолько много,",
+   "translation": "Max: They really existed everywhere, and since—we’ll talk about this now, about their current state—they were so numerous,"
+  }
+ },
+ {
+  "phrase": "настолько много",
+  "meaning": "so many",
+  "example": {
+   "text": "Макс: Они реально существовали везде, и, так как – сейчас мы об этом поговорим, про современное их состояние – их было настолько много,",
+   "translation": "Max: They really existed everywhere, and since—we’ll talk about this now, about their current state—they were so numerous,"
+  }
+ },
+ {
+  "phrase": "какие-то качели",
+  "meaning": "some kind of swings",
+  "example": {
+   "text": "Там были старые советские какие-то качели. Как эти? Бараки? Не бараки. Корпуса?",
+   "translation": "There were some old Soviet-era swings there. What are they called? Barracks? Not barracks. Buildings?"
+  }
+ },
+ {
+  "phrase": "спустя 20 лет",
+  "meaning": "20 years later",
+  "example": {
+   "text": "То есть это Московский энергетический институт, и для детей сотрудников этот лагерь существовал спустя 20 лет, да, после развала Советского Союза,",
+   "translation": "That is, it’s the Moscow Power Engineering Institute, and for the employees’ children this camp existed 20 years later, yes, after the collapse of the Soviet Union,"
+  }
+ },
+ {
+  "phrase": "развала Советского Союза",
+  "meaning": "the collapse of the Soviet Union",
+  "example": {
+   "text": "То есть это Московский энергетический институт, и для детей сотрудников этот лагерь существовал спустя 20 лет, да, после развала Советского Союза,",
+   "translation": "That is, this is the Moscow Power Engineering Institute, and for employees’ children this camp existed 20 years later, yes, after the collapse of the Soviet Union,"
+  }
+ },
+ {
+  "phrase": "плачевном состоянии",
+  "meaning": "deplorable condition",
+  "example": {
+   "text": "но он был в умеренно плачевном состоянии, то есть его ремонтировали, но не перестраивали, не делали более комфортным,",
+   "translation": "but it was in a moderately deplorable condition, that is, it had been repaired, but not rebuilt, not made more comfortable,"
+  }
+ },
+ {
+  "phrase": "подходящим под",
+  "meaning": "suitable for",
+  "example": {
+   "text": "каким-то более подходящим под современные требования детей и родителей. Но он сохранился.",
+   "translation": "In some way more suited to the modern requirements of children and parents. But it has survived."
+  }
+ },
+ {
+  "phrase": "корпуса",
+  "meaning": "buildings",
+  "example": {
+   "text": "Второй путь был, когда лагеря перестраивали, то есть на базе того, что было, делали более комфортные корпуса,",
+   "translation": "The second approach was when the camps were rebuilt, that is, based on what already existed, they made more comfortable buildings,"
+  }
+ },
+ {
+  "phrase": "они остались на том же месте",
+  "meaning": "they stayed in the same place",
+  "example": {
+   "text": "Юля: Да, то есть условно лагеря, они перестроились: они остались на том же месте, но стали современными, комфортными,",
+   "translation": "Yulia: Yes, that is, the camps, so to speak, they were rebuilt: they stayed in the same place, but became modern and comfortable,"
+  }
+ },
+ {
+  "phrase": "стали современными",
+  "meaning": "became modern",
+  "example": {
+   "text": "Юля: Да, то есть условно лагеря, они перестроились: они остались на том же месте, но стали современными, комфортными,",
+   "translation": "Yulia: Yes, so, in a sense, the camps restructured themselves: they stayed in the same place, but became modern and comfortable,"
+  }
+ },
+ {
+  "phrase": "ветшало",
+  "meaning": "was deteriorating",
+  "example": {
+   "text": "классными, удобными. И третий путь – это когда ничего не происходило с этим местом: оно стояло, ветшало и разрушалось.",
+   "translation": "cool, comfortable. And the third way is when nothing happened to this place: it just stood there, deteriorated, and fell apart."
+  }
+ },
+ {
+  "phrase": "разрушалось",
+  "meaning": "was falling apart",
+  "example": {
+   "text": "классными, удобными. И третий путь – это когда ничего не происходило с этим местом: оно стояло, ветшало и разрушалось.",
+   "translation": "cool, convenient. And the third path is when nothing happened to this place: it stood there, grew dilapidated, and fell apart."
+  }
+ },
+ {
+  "phrase": "пробираются",
+  "meaning": "sneak in",
+  "example": {
+   "text": "И до сих пор заброшенный пионерский лагерь… есть такие объекты по всей России, – туда пробираются, не знаю, поснимать страшные видосики, – до сих пор существуют.",
+   "translation": "And even now, abandoned pioneer camps… there are such places all over Russia — people sneak in there, I don’t know, to film scary little videos — still exist."
+  }
+ },
+ {
+  "phrase": "туда пробираются",
+  "meaning": "they sneak in there",
+  "example": {
+   "text": "И до сих пор заброшенный пионерский лагерь… есть такие объекты по всей России, – туда пробираются, не знаю, поснимать страшные видосики, – до сих пор существуют.",
+   "translation": "And even now, abandoned pioneer camps… there are such places all over Russia—people sneak in there, I don’t know, to film scary little videos—and they still exist."
+  }
+ },
+ {
+  "phrase": "в нынешней России",
+  "meaning": "in today’s Russia",
+  "example": {
+   "text": "Ну, патриотические лагеря, конечно, в нынешней России тоже существуют и, на самом деле...",
+   "translation": "Well, patriotic camps, of course, do exist in present-day Russia as well, and in fact..."
+  }
+ },
+ {
+  "phrase": "тем не менее",
+  "meaning": "nevertheless",
+  "example": {
+   "text": "Но, тем не менее, сейчас, мне кажется, есть лагеря просто на любой вкус.",
+   "translation": "But, nonetheless, right now, it seems to me, there are camps to suit every taste."
+  }
+ },
+ {
+  "phrase": "на любой вкус",
+  "meaning": "to suit any taste",
+  "example": {
+   "text": "Но, тем не менее, сейчас, мне кажется, есть лагеря просто на любой вкус.",
+   "translation": "But, nevertheless, I think there are camps now to suit every taste."
+  }
+ },
+ {
+  "phrase": "как правило",
+  "meaning": "as a rule",
+  "example": {
+   "text": "И, как правило, сейчас смены по две недели – в Советском Союзе это чаще было три.",
+   "translation": "And, as a rule, now the shifts are two weeks long — in the Soviet Union they were more often three."
+  }
+ },
+ {
+  "phrase": "смены по две недели",
+  "meaning": "two-week shifts",
+  "example": {
+   "text": "И, как правило, сейчас смены по две недели – в Советском Союзе это чаще было три.",
+   "translation": "And, as a rule, shifts are two weeks long now — in the Soviet Union, they were more often three."
+  }
+ },
+ {
+  "phrase": "сдаваться",
+  "meaning": "be rented out",
+  "example": {
+   "text": "Юля: Оно может сдаваться под какие-нибудь выезды: например, какой-нибудь танцевальный коллектив делает сборы там.",
+   "translation": "Yulia: It could be rented out for some trips: for example, some dance group holds retreats there."
+  }
+ },
+ {
+  "phrase": "сборы",
+  "meaning": "training camps",
+  "example": {
+   "text": "Юля: Оно может сдаваться под какие-нибудь выезды: например, какой-нибудь танцевальный коллектив делает сборы там.",
+   "translation": "Yulia: It could be rented out for some kinds of outings: for example, some dance group holds retreats there."
+  }
+ },
+ {
+  "phrase": "проходят определённую подготовку",
+  "meaning": "undergo certain training",
+  "example": {
+   "text": "чаще всего это студенты, которые проходят определённую подготовку.",
+   "translation": "Most often, these are students who are undergoing specialized training."
+  }
+ },
+ {
+  "phrase": "вожатых",
+  "meaning": "counselors",
+  "example": {
+   "text": "Я сама много учила вожатых, и вот иногда под вожатские выезды снимаются <здания лагерей>.",
+   "translation": "I myself have trained counselors a lot, and sometimes the camp buildings are rented out for counselors’ outings."
+  }
+ },
+ {
+  "phrase": "помещениями лагерей",
+  "meaning": "camp facilities",
+  "example": {
+   "text": "Макс: Интересно, а что в Советском Союзе делали с этими помещениями лагерей?",
+   "translation": "Max: I wonder what they did with those camp buildings in the Soviet Union?"
+  }
+ },
+ {
+  "phrase": "маменькин",
+  "meaning": "mama's boy",
+  "example": {
+   "text": "Макс: Ты была маменькин... подожди, «маменькин сынок» есть. А что, «маменькина дочка» – есть такое выражение?\nЮля: Маменькина доч… ну нет, ты придумал.",
+   "translation": "Max: You were a mama's boy... wait, there is \"mama's boy.\" But what about \"mama's girl\" — is that an expression?\nYulia: Mama's girl… well, no, you made that up."
+  }
+ },
+ {
+  "phrase": "маменькина дочка",
+  "meaning": "mama’s girl",
+  "example": {
+   "text": "Макс: Ты была маменькин... подожди, «маменькин сынок» есть. А что, «маменькина дочка» – есть такое выражение?\nЮля: Маменькина доч… ну нет, ты придумал.",
+   "translation": "Max: You were a mama’s... wait, there’s “mama’s boy.” But is there such an expression as “mama’s girl”?\nYulia: Mama’s gi… well, no, you made that up."
+  }
+ },
+ {
+  "phrase": "маменькин сынок",
+  "meaning": "mama’s boy",
+  "example": {
+   "text": "Макс: Ты была маменькин... подожди, «маменькин сынок» есть. А что, «маменькина дочка» – есть такое выражение?\nЮля: Маменькина доч… ну нет, ты придумал.",
+   "translation": "Max: You were a mama's... wait, there's \"mama's boy.\" And is there such an expression as \"mama's girl\"?  \nYulia: Mama's daugh... well, no, you made that up."
+  }
+ },
+ {
+  "phrase": "в школу вожатых",
+  "meaning": "to counselor school",
+  "example": {
+   "text": "И потом, когда я уже училась в университете, я просто решила, что я хочу пойти в школу вожатых, поучиться.",
+   "translation": "And then, when I was already in university, I just decided that I wanted to go to counselor school and learn."
+  }
+ },
+ {
+  "phrase": "это же так потрясающ",
+  "meaning": "it’s so amazing",
+  "example": {
+   "text": "Я подумала: «Господи, это же так потрясающе – работать с детьми без того прессинга, который есть в школах».",
+   "translation": "I thought, “My God, it’s so amazing to work with children without the pressure that exists in schools.”"
+  }
+ },
+ {
+  "phrase": "работать с детьми",
+  "meaning": "working with children",
+  "example": {
+   "text": "Я подумала: «Господи, это же так потрясающе – работать с детьми без того прессинга, который есть в школах».",
+   "translation": "I thought, “My God, it’s so wonderful to work with children without the pressure that exists in schools.”"
+  }
+ },
+ {
+  "phrase": "это же так потрясающе",
+  "meaning": "it’s just so amazing",
+  "example": {
+   "text": "Я подумала: «Господи, это же так потрясающе – работать с детьми без того прессинга, который есть в школах».",
+   "translation": "I thought: “My God, it’s so amazing to work with children without the pressure that exists in schools.”"
+  }
+ },
+ {
+  "phrase": "без того прессинга",
+  "meaning": "without that pressure",
+  "example": {
+   "text": "Я подумала: «Господи, это же так потрясающе – работать с детьми без того прессинга, который есть в школах».",
+   "translation": "I thought, “My God, it’s so amazing to work with children without that pressure that exists in schools.”"
+  }
+ },
+ {
+  "phrase": "приземлить",
+  "meaning": "to ground",
+  "example": {
+   "text": "и как-то пытался приземлить на 2012 год. Приземлялось плохо, но, тем не менее, мы всё равно очень много работали с детьми, и было очень круто.",
+   "translation": "and somehow tried to bring it down to 2012. It was hard to ground it, but nevertheless, we still worked a lot with the kids, and it was really cool."
+  }
+ },
+ {
+  "phrase": "Приземлялось плохо",
+  "meaning": "It didn’t land well",
+  "example": {
+   "text": "и как-то пытался приземлить на 2012 год. Приземлялось плохо, но, тем не менее, мы всё равно очень много работали с детьми, и было очень круто.",
+   "translation": "and somehow tried to ground it in 2012. It didn’t ground well, but nevertheless we still worked with the children a lot, and it was really cool."
+  }
+ },
+ {
+  "phrase": "целый путь",
+  "meaning": "a long road",
+  "example": {
+   "text": "А потом я прошла целый путь до директора лагеря. И было лето, когда я полностью могла воплотить вообще все свои идеи, которые у меня были,",
+   "translation": "And then I went all the way to becoming the camp director. And there was one summer when I was fully able to bring to life absolutely all the ideas I had,"
+  }
+ },
+ {
+  "phrase": "воплотить",
+  "meaning": "to realize",
+  "example": {
+   "text": "А потом я прошла целый путь до директора лагеря. И было лето, когда я полностью могла воплотить вообще все свои идеи, которые у меня были,",
+   "translation": "And then I went all the way up to camp director. And there was one summer when I was able to fully bring to life absolutely all the ideas I had,"
+  }
+ },
+ {
+  "phrase": "собственники",
+  "meaning": "owners",
+  "example": {
+   "text": "потому что, ну, я была директором лагеря, мне очень доверяли собственники этого лагеря,",
+   "translation": "because, well, I was the camp director, and the owners of that camp trusted me a lot,"
+  }
+ },
+ {
+  "phrase": "предприятии",
+  "meaning": "enterprise",
+  "example": {
+   "text": "ну, это завод, по-моему, был или какое-то предприятие короче. И был как раз лагерь при этом предприятии, да, и поэтому мой друг ездил как раз в лагерь.",
+   "translation": "Well, I think it was a factory, or some kind of enterprise, basically. And there was a camp attached to that enterprise, yes, and that’s why my friend went to that camp."
+  }
+ },
+ {
+  "phrase": "не знаю ни названия",
+  "meaning": "I don’t know the name at all",
+  "example": {
+   "text": "Я не помню, не знаю ни названия лагеря… я даже не знаю, где он находился, нет. Ну, не важно, это всё не важно.",
+   "translation": "I don’t remember, I don’t know the name of the camp… I don’t even know where it was located, no. Well, it doesn’t matter, none of it matters."
+  }
+ },
+ {
+  "phrase": "старшего отряда",
+  "meaning": "older camp group",
+  "example": {
+   "text": "Важно то, что друг приезжал и всегда рассказывал мне: «А у нас там в лагере, ты представляешь, одна девочка из старшего отряда и один мальчик из старшего отряда – они целовались!",
+   "translation": "The important thing is that my friend came over and always told me: “And over there at the camp, can you imagine, one girl from the older squad and one boy from the older squad—they were kissing!”"
+  }
+ },
+ {
+  "phrase": "ты представляешь",
+  "meaning": "can you imagine",
+  "example": {
+   "text": "Важно то, что друг приезжал и всегда рассказывал мне: «А у нас там в лагере, ты представляешь, одна девочка из старшего отряда и один мальчик из старшего отряда – они целовались!",
+   "translation": "What mattered was that my friend would come by and always tell me: “And back at the camp, can you imagine, one girl from the older squad and one boy from the older squad—they were kissing!"
+  }
+ },
+ {
+  "phrase": "дорогое удовольствие",
+  "meaning": "an expensive pleasure",
+  "example": {
+   "text": "Макс: Да, кстати, это реально дорогое удовольствие. \nЮля: Да.",
+   "translation": "Max: Yeah, by the way, it’s a really expensive pleasure.  \nYulia: Yeah."
+  }
+ },
+ {
+  "phrase": "ребёнка забирают",
+  "meaning": "the child is picked up",
+  "example": {
+   "text": "Юля: Да, за две недели. Здесь это будет, что называется, всё включено, то есть ребёнка забирают где-то, везут в лагерь,",
+   "translation": "Yulia: Yes, for two weeks. Here it will be, so to speak, all-inclusive, that is, the child is picked up somewhere, taken to camp,"
+  }
+ },
+ {
+  "phrase": "везут в лагерь",
+  "meaning": "taken to camp",
+  "example": {
+   "text": "Юля: Да, за две недели. Здесь это будет, что называется, всё включено, то есть ребёнка забирают где-то, везут в лагерь,",
+   "translation": "Yulia: Yes, in two weeks. Here it will be, so to speak, all-inclusive, that is, they pick the child up somewhere, take them to camp,"
+  }
+ },
+ {
+  "phrase": "шестиразовое",
+  "meaning": "six meals a day",
+  "example": {
+   "text": "там у него включено пятиразовое, шестиразовое питание, все развлечения, кружки – в общем, вся программа, – и потом его возвращают.",
+   "translation": "There, he has five meals a day, six meals a day, all the entertainment, clubs—in short, the whole program—and then they bring him back."
+  }
+ },
+ {
+  "phrase": "все развлечения",
+  "meaning": "all entertainment",
+  "example": {
+   "text": "там у него включено пятиразовое, шестиразовое питание, все развлечения, кружки – в общем, вся программа, – и потом его возвращают.",
+   "translation": "There, he has five meals a day, six meals a day, all entertainment, clubs—in short, the whole program—and then he’s brought back."
+  }
+ },
+ {
+  "phrase": "приверженец, да, этой идеи",
+  "meaning": "a supporter, yes, of this idea",
+  "example": {
+   "text": "Юля: Ну, как вы могли понять, раз я столько лет работала в лагерях – я вообще приверженец, да, этой идеи,",
+   "translation": "Yulia: Well, as you may have understood, since I worked in camps for so many years, I’m actually a supporter of this idea, yes."
+  }
+ },
+ {
+  "phrase": "снять с себя",
+  "meaning": "to get out from under it",
+  "example": {
+   "text": "Макс: То есть, чтобы снять с себя груз родительства и родительскую ответственность и отправить своего пасынка,",
+   "translation": "Max: So, in order to get rid of the burden of parenthood and parental responsibility and send his stepson,"
+  }
+ },
+ {
+  "phrase": "родительскую ответственность",
+  "meaning": "parental responsibility",
+  "example": {
+   "text": "Макс: То есть, чтобы снять с себя груз родительства и родительскую ответственность и отправить своего пасынка,",
+   "translation": "Max: So, to unload yourself of the burden of parenthood and parental responsibility and send away your stepson,"
+  }
+ },
+ {
+  "phrase": "пасынка",
+  "meaning": "stepson",
+  "example": {
+   "text": "Макс: То есть, чтобы снять с себя груз родительства и родительскую ответственность и отправить своего пасынка,",
+   "translation": "Max: So, to relieve yourself of the burden of parenthood and parental responsibility and send off your stepson,"
+  }
+ },
+ {
+  "phrase": "выбирать лагерь грамотно",
+  "meaning": "choose the camp wisely",
+  "example": {
+   "text": "Юля: Чтобы они не занимались идеологической пропагандой, нужно выбирать лагерь грамотно. \nМакс: Хорошо.",
+   "translation": "Yulia: So that they don’t engage in ideological propaganda, you need to choose the camp wisely.  \nMax: Okay."
+  }
+ },
+ {
+  "phrase": "отправлять его к бабушкам",
+  "meaning": "sending him to his grandparents",
+  "example": {
+   "text": "поэтому либо тебе нужно отправлять его к бабушкам, дедушкам, если есть такая возможность…",
+   "translation": "so either you need to send him to his grandparents, if that’s possible…"
+  }
+ },
+ {
+  "phrase": "мой случай как раз",
+  "meaning": "my case exactly",
+  "example": {
+   "text": "Макс: Это был мой случай как раз. \nЮля: И мой тоже. Я тоже, да, проводила летние каникулы у бабушки с дедушкой.",
+   "translation": "Max: That was exactly my case.  \nYulia: Mine too. I also, yes, spent my summer vacations with my grandparents."
+  }
+ },
+ {
+  "phrase": "под присмотром взрослых",
+  "meaning": "under adult supervision",
+  "example": {
+   "text": "Либо ты ищешь лагерь дневного пребывания, когда ребёнок не будет уезжать из города, но он в любом случае будет под присмотром взрослых,",
+   "translation": "Or you’re looking for a day camp, where the child won’t leave the city, but will in any case be under adult supervision,"
+  }
+ },
+ {
+  "phrase": "участвовать",
+  "meaning": "participate",
+  "example": {
+   "text": "и будет там участвовать в различных активностях.",
+   "translation": "and will participate there in various activities."
+  }
+ },
+ {
+  "phrase": "участвовать в различных активностях.",
+  "meaning": "participate in various activities.",
+  "example": {
+   "text": "и будет там участвовать в различных активностях.",
+   "translation": "and will participate there in various activities."
+  }
+ },
+ {
+  "phrase": "развлекательные активности",
+  "meaning": "entertainment activities",
+  "example": {
+   "text": "Собственно, туда… они проводятся в тех же школах, где дети учатся, просто они там не учатся, а у них разные развлекательные активности.",
+   "translation": "Actually, there… they’re held in the same schools where the children study; they just don’t study there, they have various recreational activities there."
+  }
+ },
+ {
+  "phrase": "Офигеть",
+  "meaning": "Oh my God",
+  "example": {
+   "text": "Юля: Ну вот, это оно. Это было оно. \nМакс: Это было прикольно, это было прикольно. Офигеть, то есть я был в лагере.",
+   "translation": "Yulia: Well, there it is. That was it.  \nMax: That was cool, that was cool. Holy crap, so I was at the camp."
+  }
+ },
+ {
+  "phrase": "путёвкам",
+  "meaning": "vouchers",
+  "example": {
+   "text": "Я не уверена, что на базе школ есть государственные – ну, может быть, тоже есть по каким-то путёвкам, вот, там, от какого-то предприятия, не знаю.",
+   "translation": "I’m not sure that there are state-run ones on the basis of schools — well, maybe there are also some by referral vouchers, you know, from some enterprise, I don’t know."
+  }
+ },
+ {
+  "phrase": "отряд",
+  "meaning": "squad",
+  "example": {
+   "text": "Знаешь, в лагере используется слово не «класс», не «группа», а слово «отряд».",
+   "translation": "You know, in camp they use the word not “class,” not “group,” but “squad.”"
+  }
+ },
+ {
+  "phrase": "Я стебусь",
+  "meaning": "I'm kidding.",
+  "example": {
+   "text": "Макс: Ясно. Окей, нет, я понимаю. Я стебусь, конечно.",
+   "translation": "Max: Got it. Okay, no, I understand. I’m kidding, of course."
+  }
+ },
+ {
+  "phrase": "каждой смене",
+  "meaning": "every shift",
+  "example": {
+   "text": "Юля: Ну, я могу сказать, что в каждой смене, в каждом лагере будет ребёнок-два, которым лагерь не подходит как формат,",
+   "translation": "Yulia: Well, I can say that in every session, in every camp, there will be one or two children for whom camp doesn’t suit as a format,"
+  }
+ },
+ {
+  "phrase": "совместных активностей",
+  "meaning": "shared activities",
+  "example": {
+   "text": "потому что им не нравится, да, что много совместных активностей, им не нравится с кем-то вместе жить – это нормально.",
+   "translation": "because they don’t like, yes, having a lot of shared activities, they don’t like living together with someone — that’s normal."
+  }
+ },
+ {
+  "phrase": "собираетесь возле костра",
+  "meaning": "gather around the campfire",
+  "example": {
+   "text": "Например, вечером вы собираетесь возле костра, там, поёте песни.",
+   "translation": "For example, in the evening you gather around the campfire and sing songs there."
+  }
+ },
+ {
+  "phrase": "предлагали",
+  "meaning": "offered",
+  "example": {
+   "text": "предлагали какие-то дополнительные, там, активности, пытались ребёнка адаптировать.",
+   "translation": "They suggested some additional activities, you know, and tried to help the child adapt."
+  }
+ },
+ {
+  "phrase": "уговорили меня",
+  "meaning": "persuaded me",
+  "example": {
+   "text": "И у меня были случаи, когда такие дети в конце смены приходили и говорили: «Спасибо большое, что уговорили меня остаться. Мне очень понравилось!»",
+   "translation": "And I have had cases where such children came at the end of the session and said, “Thank you very much for persuading me to stay. I really enjoyed it!”"
+  }
+ },
+ {
+  "phrase": "Моя работа здесь выполнена",
+  "meaning": "My work here is done.",
+  "example": {
+   "text": "Я такая: «Да! Моя работа здесь выполнена». Вот, поэтому плюсы для детей тоже есть.",
+   "translation": "I’m like: “Yes! My work here is done.” That’s why there are benefits for children too."
+  }
+ }
+]
