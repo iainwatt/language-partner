@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const fixture = (name: string) => JSON.parse(readFileSync(join("evals", "fixtures", name), "utf8"));
@@ -44,4 +44,19 @@ export const russianVideoCases: VideoCase[] = [
       { phrase: "наушников", meaning: "headphones" },
     ]),
   },
+];
+
+// Every video that has been exported with `npm run export:video-words`, each
+// with the words saved from it: the one above, and any others found in
+// evals/fixtures. The eval runs only the one above unless a case is named;
+// the prompt lab offers them all.
+export const allVideoCases: VideoCase[] = [
+  ...russianVideoCases,
+  ...readdirSync(join("evals", "fixtures"))
+    .filter((file) => file.endsWith(".ru.json") && !russianVideoCases.some((item) => file === `${item.id}.ru.json`))
+    .sort()
+    .map((file) => {
+      const id = file.slice(0, -".ru.json".length);
+      return { id, about: "Exported from your library, with the words you saved from it.", video: fixture(file), saved: exported(`${id}.words.json`, []) };
+    }),
 ];

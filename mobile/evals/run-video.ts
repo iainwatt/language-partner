@@ -22,14 +22,15 @@ import { executeLlm, llmRequestSchema } from "../server/llm";
 import { chatPromptVersion, stepPromptVersion } from "../server/prompts";
 import { generate } from "../server/providers";
 import { apiKeys, option, table } from "./shared";
-import { russianVideoCases, type VideoCase } from "./video.cases.ru";
+import { allVideoCases, russianVideoCases, type VideoCase } from "./video.cases.ru";
 
 const args = process.argv.slice(2);
 const turns = Math.min(18, Math.max(2, Number(option(args, "turns") ?? 10)));
 const only = option(args, "case");
 const savedLimit = option(args, "saved");
 const plainToo = args.includes("--plain");
-const cases = russianVideoCases.filter((item) => !only || item.id.includes(only));
+// Sabrina unless a case is named; any exported video can be named.
+const cases = only ? allVideoCases.filter((item) => item.id.includes(only)) : russianVideoCases;
 
 type Turn = { learner: string; kind: "opening" | "answer" | "wrong" | "off subject"; reply: string; number?: number; hints: string; flags: string[]; failure?: string };
 type Written = { question: string; translation: string; hints: { phrase: string; meaning: string }[] };

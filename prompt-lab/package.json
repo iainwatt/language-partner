@@ -1,0 +1,8 @@
+{
+  "name": "prompt-lab",
+  "private": true,
+  "description": "A local page for checking one prompt against another. Not part of the app.",
+  "scripts": {
+    "start": "cd ../mobile && node --import tsx ../prompt-lab/server.ts"
+  }
+}
