@@ -102,7 +102,7 @@ import { defaultReadingSpeed, meaningKey, restKey } from "./src/core/practice";
 import { PracticeScreen } from "./src/ui/PracticeScreen";
 import { VideoScreen, VideosScreen } from "./src/ui/VideoScreen";
 import { removeVideo, useAdmin, useVideos } from "./src/services/videos";
-import { addedToday, asksQuestion, hintsFor, lineWith, nextVideoQuestion, readHint, withHintSaved, videoQuestionsOf, videoWords, withQuestionPut, linksPerDay, linkVideoEntries, makeVideoConversation, savedFromLink, videoContext, videoContextId, youtubeId, type Video } from "./src/core/videos";
+import { addedToday, allCoachQuestionsOf, askedNumbers, coachHints, coachQuestionsOf, sessionOf, withNextSession, lineWith, readHint, withHintSaved, withQuestionAsked, linksPerDay, linkVideoEntries, makeVideoConversation, savedFromLink, videoContext, videoContextId, youtubeId, type Video } from "./src/core/videos";
 import { RecordScreen } from "./src/ui/RecordScreen";
 import { ReadingScreen, type ReadingSource } from "./src/ui/ReadingScreen";
 import { saveReading, useReadings } from "./src/services/readings";
@@ -209,8 +209,6 @@ function LanguagePartner() {
   const activity = useActivity(account?.uid, report);
   const days = useDays(account?.uid, report);
   // The video discussions whose questions are being written just now.
-  // The question last offered to the partner, to tell when one is offered twice running.
-  const lastPoint = useRef("");
   // The discussions whose questions are being written.
   const preparing = useRef(new Set<string>());
   const [liveReading, setLiveReading] = useState<ReadingSource | null>(null);
@@ -705,12 +703,10 @@ function LanguagePartner() {
         throw new Error("Wait for your saved conversation and words to load");
       // Which forms to use for the learner is asked once, ever, not in every conversation.
       const askSpeaker = !data!.settings.speaker && !data!.settings.speakerAsked;
-      // In a video's discussion the partner is given the next of the questions
-      // written for the video, in place of the whole list of the learner's words.
-      const point = conversation.video ? nextVideoQuestion(conversation) : undefined;
-      const offeredBefore = !!point && lastPoint.current === `${conversation.id}|${point.question}`;
-      lastPoint.current = point ? `${conversation.id}|${point.question}` : "";
-      const { text: answer, corrections, meant, speaker } = await replyWithCorrections(
+      // In a video's discussion the partner is the coach: it has the questions
+      // written for the video and takes the learner through them.
+      const prepared = conversation.video ? coachQuestionsOf(conversation) : [];
+      const { text: answer, corrections, meant, speaker, question: number } = await replyWithCorrections(
         messages,
         settings,
         conversation.practiceOf && activeContext
@@ -724,13 +720,12 @@ function LanguagePartner() {
         askSpeaker,
         // In an ordinary chat the partner is told what the learner has saved in it.
         conversation.video ? undefined : contextEntries(data!.entries, contextId(conversation)),
-        point?.question,
+        prepared.length ? { questions: prepared.map((item) => item.question), asked: askedNumbers(conversation) } : undefined,
       );
       const replyId = id();
-      // The partner put the question: the words saved from its part of the video
-      // are the hints, and the next question comes next.
-      const asked = point && (offeredBefore || asksQuestion(answer, point.question, point.again)) ? point : undefined;
-      const hints = asked ? hintsFor(asked, conversation, data!.entries, allVideos.find((item) => item.youtubeId === conversation.video?.youtubeId)) : "";
+      // The coach says which question it asked; that question's hints go under the reply.
+      const asked = number ? prepared[number - 1] : undefined;
+      const hints = asked ? coachHints(asked, contextEntries(data!.entries, conversation.id).map((entry) => entry.phrase)) : "";
       // The partner asked, or worked out, whether the learner is a man or a woman.
       if ((speaker && speaker !== data!.settings.speaker) || askSpeaker)
         await mutate((p) => ({ ...p, settings: { ...p.settings, ...(speaker ? { speaker } : {}), ...(askSpeaker ? { speakerAsked: true } : {}) } }));
@@ -749,7 +744,7 @@ function LanguagePartner() {
         },
       ]);
       if (asked)
-        await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id !== conversation.id ? item : withQuestionPut(item, asked))) }));
+        await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id !== conversation.id ? item : withQuestionAsked(item, number!))) }));
       afterReply(conversation, replyId, answer);
       if (spoke.current && settings.autoSpeak)
         await audio.play("chat", spokenMessage(answer, conversation), conversation.target);
@@ -848,8 +843,7 @@ function LanguagePartner() {
   async function saveSuggestedHint(messageId: string, phrase: string, meaning: string) {
     if (!conversation.video || !phrase || !meaning) return;
     const video = allVideos.find((item) => item.youtubeId === conversation.video!.youtubeId);
-    const question = videoQuestionsOf(conversation).find((item) => item.suggestions?.some((word) => word.phrase === phrase));
-    const line = lineWith(video, phrase, question?.from, question?.to);
+    const line = lineWith(video, phrase);
     const input = { phrase, meaning, native: conversation.native, target: conversation.target, ...(line?.translation ? { example: { text: line.text.trim().slice(0, 600), translation: line.translation } } : {}) };
     await mutate((previous) => ({
       ...previous,
@@ -859,21 +853,23 @@ function LanguagePartner() {
     }));
     report("Saved to your dictionary and this video.");
   }
-  // Have the comprehension questions for a video written, once, and keep them
-  // with its discussion. Returns the discussion with them, or as it was if
-  // they could not be written; the partner then asks from the transcript alone.
+  // Have the questions for a video written, once, with their hints, and keep
+  // them with its discussion. Returns the discussion with them, or as it was
+  // if they could not be written; the partner then asks from the transcript alone.
   // With `fresh`, a new set is written in place of the one there, different from it.
   async function prepareVideoQuestions(chat: Conversation, fresh = false): Promise<Conversation> {
-    if (!chat.video || settings.mode !== "api" || (!fresh && videoQuestionsOf(chat).length) || preparing.current.has(chat.id)) return chat;
-    const video = allVideos.find((item) => item.youtubeId === chat.video!.youtubeId);
+    if (!chat.video || settings.mode !== "api" || (!fresh && allCoachQuestionsOf(chat).length) || preparing.current.has(chat.id)) return chat;
     preparing.current.add(chat.id);
     try {
-      const written = await videoQuestions({ ...settings, native: chat.native, target: chat.target }, chat.video, videoWords(chat, data!.entries, video),
-        fresh ? videoQuestionsOf(chat).map((item) => item.question) : []);
+      const written = await videoQuestions({ ...settings, native: chat.native, target: chat.target }, chat.video,
+        // What the learner saved from the video is marked in the transcript for the writer.
+        contextEntries(data!.entries, chat.id).map((entry) => entry.phrase),
+        fresh ? allCoachQuestionsOf(chat).map((item) => item.question) : []);
       if (!written.length) return chat;
-      const questions = written.slice(0, 30).map((item) => ({ phrase: "", meaning: "", question: item.question, translation: item.translation, from: item.from, to: item.to, at: item.from, suggestions: (item.suggestions ?? []).slice(0, 4) }));
-      await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === chat.id ? { ...item, questions } : item)) }));
-      return { ...chat, questions };
+      const questions = written.slice(0, 60).map((item) => ({ phrase: "", meaning: "", question: item.question, translation: item.translation, hints: item.hints.slice(0, 8) }));
+      // A newly written set starts at its first session.
+      await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === chat.id ? { ...item, questions, session: 0 } : item)) }));
+      return { ...chat, questions, session: 0 };
     } catch {
       return chat;
     } finally {
@@ -907,18 +903,19 @@ function LanguagePartner() {
     setBusy(true);
     try {
       // Writing the questions takes a little while, the first time a video is discussed.
-      if (!videoQuestionsOf(next).length) setNotice("Preparing questions about the video…");
+      if (!allCoachQuestionsOf(next).length) setNotice("Preparing questions about the video…");
       const ready = await prepareVideoQuestions(next);
       setNotice("");
-      const first = nextVideoQuestion(ready);
-      const firstHints = first ? hintsFor(first, ready, data!.entries, allVideos.find((item) => item.youtubeId === next.video?.youtubeId)) : "";
-      const { text: answer } = await replyWithCorrections([{
+      const prepared = coachQuestionsOf(ready);
+      const { text: answer, question: number } = await replyWithCorrections([{
         id: id(), role: "user", text: "I have just watched the video. Start the conversation.", final: true, createdAt: new Date().toISOString(),
-      }], openingSettings, undefined, undefined, undefined, undefined, { ...next.video, words: [] }, false, undefined, first?.question);
+      }], openingSettings, undefined, undefined, undefined, undefined, { ...next.video, words: [] }, false, undefined,
+        prepared.length ? { questions: prepared.map((item) => item.question), asked: [] } : undefined);
       const openingId = id();
-      // The opening question is about the first part, which is then not asked straight away again.
+      const first = number ? prepared[number - 1] : undefined;
+      const firstHints = first ? coachHints(first, contextEntries(data!.entries, next.id).map((entry) => entry.phrase)) : "";
       await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) =>
-        item.id === next.id && !item.messages.length ? { ...(first ? withQuestionPut(item, first) : item), messages: [{
+        item.id === next.id && !item.messages.length ? { ...(first ? withQuestionAsked(item, number!) : item), messages: [{
           id: openingId, role: "assistant" as const, text: answer, final: true, createdAt: new Date().toISOString(),
           ...(openingSettings.mode === "api" ? { provider: openingSettings.provider } : {}),
           ...(firstHints ? { hints: firstHints } : {}),
@@ -937,11 +934,12 @@ function LanguagePartner() {
   async function restartVideoDiscussion() {
     if (!conversation.video || busy) return;
     await audio.stop();
-    // What has been asked about is forgotten, so the video is gone through from its start.
-    const cleared = { ...conversation, messages: [], questions: conversation.questions?.map(({ times: _times, ...question }) => question) };
+    // What has been asked is forgotten, and a video with many questions moves
+    // on to its next session of them.
+    const cleared = { ...withNextSession(conversation), messages: [] };
     await updateConversation([]);
     await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => item.id === cleared.id
-      ? { ...item, title: conversation.video!.title, questions: item.questions?.map(({ times: _times, ...question }) => question) } : item) }));
+      ? { ...withNextSession(item), title: conversation.video!.title } : item) }));
     draft("");
     await openVideoDiscussion(cleared);
   }
@@ -1362,6 +1360,12 @@ function LanguagePartner() {
                 <View style={[s.card, { backgroundColor: c.pale }]}>
                   <Text style={s.eyebrow}>Talking about a video</Text>
                   <DisplayText style={s.title}>{conversation.video.title}</DisplayText>
+                  {/* A video with many questions is taken a session at a time. */}
+                  {sessionOf(conversation).sessions > 1 && (
+                    <Label muted>
+                      Session {sessionOf(conversation).session + 1} of {sessionOf(conversation).sessions} · {coachQuestionsOf(conversation).length} questions. Start again for the next session.
+                    </Label>
+                  )}
                   <View style={s.wrap}>
                     {(() => {
                       const video = allVideos.find((item) => item.youtubeId === conversation.video!.youtubeId);

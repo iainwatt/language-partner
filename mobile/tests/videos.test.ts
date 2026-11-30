@@ -150,9 +150,6 @@ test("a video has one discussion, whose lexicon is the words saved from it", asy
   const later = chatInstruction({ action: "generate", settings, messages: [{ id: "a", role: "assistant", text: "Тебе понравилось?", final: true, createdAt: "" }], video: { ...practice, words: [], transcript: "Я не понимаю. Это сложно." } } as any);
   assert.match(later, /Its transcript: "Я не понимаю\. Это сложно\." This conversation is a comprehension check.+Say in one short sentence whether their answer matches the video, and what was said if it does not, then ask the next question\. If they want to talk about something else, go with them for a few turns at most and then come back to the video\.$/);
   assert.doesNotMatch(later, /Start with one short question|Ask next about|saved these words/);
-  // The saved words can be given too, in the order they come in the video.
-  assert.match(chatInstruction({ action: "generate", settings, messages: [], video: { ...practice, words: [{ phrase: "сложно", meaning: "difficult" }], transcript: "Это сложно." } } as any),
-    /Its transcript: "Это сложно\."\ The learner saved these words and phrases from it, in the order they come in the video: \["сложно"\]\. This conversation is a comprehension check/);
   // An ordinary chat is told the same two facts and nothing more.
   const plain = chatInstruction({ action: "generate", settings, messages: [], lexicon: [{ phrase: "не понимаю", meaning: "I don't understand" }] } as any);
   assert.ok(plain.includes("не понимаю"));
@@ -285,14 +282,8 @@ test("a video's discussion is given prepared questions, each from the sentence a
 
   const settings = { native: "en-US", target: "ru-RU", provider: "openai", model: "gpt-5.4-mini", mode: "api", autoSpeak: false } as const;
   const history = [said("assistant", "Тебе понравилось видео?"), said("user", "Да")];
-  // The app names the part of the video to ask about next, with the word saved from it.
-  const about = { youtubeId: video.youtubeId, title: video.title, words: [] };
-  const told = chatInstruction({ action: "generate", settings, messages: history, video: about, videoPoint: { sentence: "Её любимая деятельность это детская площадка.", phrase: "деятельность" }, lexicon: [{ phrase: "деятельность", meaning: "activity" }] } as any);
-  assert.match(told, /come back to the video\. Ask next about this part: "Её любимая деятельность это детская площадка\."\. The learner saved "деятельность" from it, so ask something a natural answer would use it for, without saying it yourself\.$/);
-  assert.match(chatInstruction({ action: "generate", settings, messages: history, video: about, videoPoint: { sentence: "Да, конечно, мы так и сделали.", again: true } } as any),
-    /Ask next about this part: "Да, конечно, мы так и сделали\."\. They have been asked about it before, so ask in different words/);
-  // A point is only for a video's discussion.
-  assert.doesNotMatch(chatInstruction({ action: "generate", settings, messages: history, videoPoint: { sentence: "Она уже одевается сама." } } as any), /Ask next about/);
+  // A video's discussion is not given the list of saved words.
+  const told = chatInstruction({ action: "generate", settings, messages: history, video: { youtubeId: video.youtubeId, title: video.title, words: [] }, lexicon: [{ phrase: "деятельность", meaning: "activity" }] } as any);
   // Asked again, it will be reworded, so a looser likeness counts.
   assert.ok(!asksQuestion("Чем она больше всего любит заниматься?", question.question));
   assert.ok(asksQuestion("Чем она больше всего любит заниматься?", question.question, true));
@@ -393,96 +384,117 @@ test("a video with few saved words still gets questions, and its words are liste
   assert.deepEqual(inVideoOrder(mine, undefined), mine);
 });
 
-test("a video's questions are written from its whole transcript, and take the words saved from their part of it as hints", async () => {
-  const { chatInstruction, executeLlm, llmRequestSchema, shownHints, wordsByQuestion } = await import("../server/llm");
-  const { transcriptWithTimes } = await import("../src/core/videos");
+test("a video's questions are written with their hints from the transcript with the learner's highlights marked", async () => {
+  const { executeLlm, llmRequestSchema } = await import("../server/llm");
+  const { transcriptWithHighlights } = await import("../src/core/videos");
   const settings = { native: "en-US", target: "ru-RU", provider: "openai", model: "gpt-5.4", mode: "api", autoSpeak: false } as const;
+  // Saved phrases are marked where they stand; of two that overlap, the longer.
+  const lines = [{ start: 0, text: "Она уже  одевается сама каждое утро." }, { start: 40, text: "Её любимое место это площадка." }];
+  const transcript = transcriptWithHighlights(lines, ["одевается", "любимое место", "место", "зоопарк"]);
+  assert.equal(transcript, "Она уже [[одевается]] сама каждое утро. Её [[любимое место]] это площадка.");
+  assert.equal(transcriptWithHighlights(lines, []), "Она уже одевается сама каждое утро. Её любимое место это площадка.");
   const sent: any[] = [];
   const transport = (async (_url: string, options: any) => {
     sent.push(JSON.parse(options.body));
     const text = JSON.stringify({ questions: [
-      { question: "Что Сабрина уже делает сама?", translation: "What does Sabrina already do herself?", from: 0, to: 3, suggestions: [{ phrase: "сама", meaning: "herself" }] },
-      { question: "Что она любит?", translation: "What does she like?", from: 40, to: 49, suggestions: [] },
+      { question: "Что Сабрина уже умеет делать сама по утрам?", translation: "What can Sabrina already do herself in the mornings?", hints: [{ phrase: "одевается сама", meaning: "gets dressed herself" }, { phrase: "каждое утро", meaning: "every morning" }, { phrase: " ", meaning: "" }] },
+      { question: " ", translation: "", hints: [] },
     ] });
     return { ok: true, status: 200, headers: new Headers(), json: async () => ({ output_text: text, output: [{ content: [{ type: "output_text", text }] }], usage: {} }), text: async () => "" };
   }) as unknown as typeof fetch;
-  const words = [
-    { phrase: "одевается", meaning: "gets dressed", sentence: "Она уже одевается сама.", at: 0.4 },
-    { phrase: "любимое место", meaning: "favourite place", sentence: "Её любимое место это площадка.", at: 40 },
-    { phrase: "Её любимое место это площадка", meaning: "Her favourite place is the playground", sentence: "Её любимое место это площадка.", at: 40 },
-    { phrase: "зоопарк", meaning: "zoo", sentence: "Потом мы пошли в зоопарк.", at: 200 },
-  ];
-  const transcript = transcriptWithTimes([{ start: 0.4, text: "Она уже  одевается сама." }, { start: 40, text: "Её любимое место это площадка." }, { start: 200, text: "Потом мы пошли в зоопарк." }]);
-  assert.equal(transcript, "[0] Она уже одевается сама.\n[40] Её любимое место это площадка.\n[200] Потом мы пошли в зоопарк.");
-  const request = llmRequestSchema.parse({ action: "videoQuestions", settings, video: { youtubeId: "pyqW-FJwKDE", title: "Sabrina", transcript }, words });
+  const request = llmRequestSchema.parse({ action: "videoQuestions", settings, video: { youtubeId: "pyqW-FJwKDE", title: "Sabrina", transcript }, asked: ["Что она любит?"] });
   const result: any = await executeLlm(request as any, { openai: "test-secret" }, transport);
-  // One request, with the whole transcript and where the words were saved, not the words themselves.
+  // One request: the marked transcript, and what was asked before when a new set is wanted.
   assert.equal(sent.length, 1);
-  assert.deepEqual(JSON.parse(sent[0].input[0].content).saved, [0, 40, 200]);
-  assert.ok(!JSON.stringify(sent[0].input).includes("gets dressed"));
-  assert.match(sent[0].instructions, /Write 6 listening-comprehension questions.+never ask about the learner's own life.+its "translation" into English, "from" and "to".+"suggestions": two to four words/s);
-  // Each question has all the words saved from its part.
+  assert.deepEqual(JSON.parse(sent[0].input[0].content), { title: "Sabrina", transcript, asked: ["Что она любит?"] });
+  assert.match(sent[0].instructions, /personal language teacher.+marked \[\[like this\]\].+not worth asking.+Leave out adverts.+Give hints with every question/s);
   assert.deepEqual(result.videoQuestions, [
-    { question: "Что Сабрина уже делает сама?", translation: "What does Sabrina already do herself?", from: 0, to: 3, suggestions: [{ phrase: "сама", meaning: "herself" }], nearby: ["одевается"], hints: ["одевается"] },
-    { question: "Что она любит?", translation: "What does she like?", from: 40, to: 49, suggestions: [], nearby: ["любимое место", "Её любимое место это площадка"], hints: ["любимое место", "Её любимое место это площадка"] },
+    { question: "Что Сабрина уже умеет делать сама по утрам?", translation: "What can Sabrina already do herself in the mornings?", hints: [{ phrase: "одевается сама", meaning: "gets dressed herself" }, { phrase: "каждое утро", meaning: "every morning" }] },
   ]);
-  // A word just outside a question's part goes to the nearest; one far from all goes nowhere.
-  assert.deepEqual(wordsByQuestion([{ from: 10, to: 20 }, { from: 60, to: 70 }], [{ phrase: "а", at: 28 }, { phrase: "б", at: 50 }, { phrase: "в", at: 40 }, { phrase: "г" }]), [["а"], ["б"]]);
-  // All of them are shown; only the same phrase saved twice is shown once.
-  assert.deepEqual(shownHints(["а1", "а2", "а3", "а4", "а5", "а6", "А1."]), ["а1", "а2", "а3", "а4", "а5", "а6"]);
-  // A new set is asked for by saying what has been asked already.
-  assert.equal(JSON.parse(sent[0].input[0].content).asked, undefined);
-  await executeLlm(llmRequestSchema.parse({ ...request, asked: ["Что она любит?"] }) as any, { openai: "test-secret" }, transport);
-  assert.deepEqual(JSON.parse(sent[1].input[0].content).asked, ["Что она любит?"]);
-  assert.match(sent[1].instructions, /"asked", if it is there, lists questions the learner has already been asked.+write different ones/);
-  // In the discussion the partner is given the next of them to ask.
-  const told = chatInstruction({ action: "generate", settings, messages: [{ id: "a", role: "assistant", text: "Привет!", final: true, createdAt: "" }], video: { youtubeId: "pyqW-FJwKDE", title: "Sabrina", words: [] }, videoQuestion: "Что она любит?" } as any);
-  assert.match(told, /come back to the video\. The next question to ask: "Что она любит\?"$/);
 });
 
-test("a video's discussion goes through its written questions in order, with hints from the words saved there", async () => {
-  const { hintsFor, makeVideoConversation, nextVideoQuestion, videoContextId, videoQuestionsOf, withQuestionPut } = await import("../src/core/videos");
-  const { saveEntry } = await import("../src/core/domain");
-  const video = videoSchema.parse({
-    id: "pyqW-FJwKDE", youtubeId: "pyqW-FJwKDE", title: "Sabrina", language: "ru-RU", createdAt: "2026-11-19T00:00:00.000Z",
-    lines: [{ start: 0, text: "Она уже одевается сама каждое утро." }, { start: 40, text: "Её любимое место это детская площадка." }],
-  });
-  const id = videoContextId(video.youtubeId);
-  let entries = saveEntry([], { phrase: "любимое место", meaning: "favourite place", native: "en-US", target: "ru-RU", conversationId: id }).entries;
-  entries = saveEntry(entries, { phrase: "одевается", meaning: "gets dressed", native: "en-US", target: "ru-RU", conversationId: id }).entries;
-  const written = (question: string, from: number, to: number) => ({ phrase: "", meaning: "", question, translation: "", from, to, at: from });
-  // A question kept from the earlier way, with no part of the video, is passed over.
-  const old = { phrase: "одевается", meaning: "gets dressed", question: "Что твой ребёнок уже делает сам?" };
-  let chat = { ...makeVideoConversation(video, "en-US"), questions: [written("Что она любит?", 40, 45), old, written("Что Сабрина делает сама?", 0, 5)] };
-  assert.equal(videoQuestionsOf(chat).length, 2);
-  // In the order of the video, then round again.
-  const first = nextVideoQuestion(chat)!;
-  assert.deepEqual([first.question, first.again], ["Что Сабрина делает сама?", false]);
-  chat = withQuestionPut(chat, first) as typeof chat;
-  assert.equal(nextVideoQuestion(chat)!.question, "Что она любит?");
-  chat = withQuestionPut(chat, nextVideoQuestion(chat)!) as typeof chat;
-  assert.deepEqual([nextVideoQuestion(chat)!.question, nextVideoQuestion(chat)!.again], ["Что Сабрина делает сама?", true]);
-  assert.equal(nextVideoQuestion(makeVideoConversation(video, "en-US")), undefined);
-  // The hints are the words saved from that part, as they stand now.
-  assert.equal(hintsFor(first, chat, entries, video), "одевается — gets dressed");
-  entries = saveEntry(entries, { phrase: "каждое утро", meaning: "every morning", native: "en-US", target: "ru-RU", conversationId: id }).entries;
-  assert.equal(hintsFor(first, chat, entries, video), "одевается — gets dressed\nкаждое утро — every morning");
-  assert.equal(hintsFor(first, chat, entries, undefined), "");
+test("the partner is the coach for a video's questions, and says which one each reply asks", async () => {
+  const { chatInstruction, executeLlm, llmRequestSchema } = await import("../server/llm");
+  const { askedNumbers, coachHints, coachQuestionsOf, makeVideoConversation, withQuestionAsked } = await import("../src/core/videos");
+  const settings = { native: "en-US", target: "ru-RU", provider: "openai", model: "gpt-5.4-mini", mode: "api", autoSpeak: false } as const;
+  const video = { youtubeId: "pyqW-FJwKDE", title: "Sabrina", words: [], transcript: "Она уже одевается сама." };
+  const history = [{ id: "a", role: "assistant", text: "Привет!", final: true, createdAt: "" }, { id: "b", role: "user", text: "привет", final: true, createdAt: "" }];
+  const questions = ["Что Сабрина делает сама?", "Что она любит?"];
+  // The coach has the transcript and all the questions, numbered, and what has been asked.
+  const told = chatInstruction({ action: "generate", settings, messages: history, video, videoQuestions: questions, videoAsked: [1] } as any);
+  assert.match(told, /Its transcript: "Она уже одевается сама\." You are their language coach for it\. These questions were prepared for them, in the order of the video: \[\{"number":1,"question":"Что Сабрина делает сама\?"\},\{"number":2,"question":"Что она любит\?"\}\]\. Take the learner through them, one at a time and in order\./);
+  assert.match(told, /come back to the questions\. Already asked: 1\. Set "question" to the number of the question you ask in this reply, or to null if you ask none of them\.$/);
+  // With none written, it asks from the transcript alone, as before.
+  assert.match(chatInstruction({ action: "generate", settings, messages: history, video } as any), /This conversation is a comprehension check on the video.+come back to the video\.$/);
+  // The reply says which question it asked; a number that is not one of them is dropped.
+  const sent: any[] = [];
+  const reply = (question: number | null) => (async (_url: string, options: any) => {
+    sent.push(JSON.parse(options.body));
+    const text = JSON.stringify({ reply: "Да, верно. Что она любит?", natural: null, corrections: [], misheard: [], meant: null, speaker: null, question });
+    return { ok: true, status: 200, headers: new Headers(), json: async () => ({ output_text: text, output: [{ content: [{ type: "output_text", text }] }], usage: {} }), text: async () => "" };
+  }) as unknown as typeof fetch;
+  const request = llmRequestSchema.parse({ action: "generate", settings, messages: history, video, videoQuestions: questions });
+  assert.equal(((await executeLlm(request as any, { openai: "k" }, reply(2))) as any).question, 2);
+  assert.ok(JSON.stringify(sent[0]).includes("video_chat_reply"));
+  assert.equal(((await executeLlm(request as any, { openai: "k" }, reply(7))) as any).question, undefined);
+  assert.equal(((await executeLlm(request as any, { openai: "k" }, reply(null))) as any).question, undefined);
+  // An ordinary chat is not asked for a question number.
+  await executeLlm(llmRequestSchema.parse({ action: "generate", settings, messages: history }) as any, { openai: "k" }, reply(null));
+  assert.ok(!JSON.stringify(sent.at(-1)).includes("video_chat_reply"));
 
-  // A learner who saved little is helped out with suggested words, up to three hints in all.
-  const { hintLines, lineWith, readHint, withHintSaved } = await import("../src/core/videos");
-  const suggestions = [{ phrase: "сама", meaning: "herself" }, { phrase: "одевается", meaning: "dresses" }, { phrase: "каждое утро", meaning: "every morning" }, { phrase: "уже", meaning: "already" }];
-  assert.equal(hintLines([], suggestions), "+ сама — herself\n+ одевается — dresses\n+ каждое утро — every morning");
-  // Their own words come first and all show; a suggestion they have already saved is left out.
-  assert.equal(hintLines([{ phrase: "одевается", meaning: "gets dressed" }], suggestions), "одевается — gets dressed\n+ сама — herself\n+ каждое утро — every morning");
-  // So is one that wraps a phrase of theirs: it would say the same thing twice.
-  assert.equal(hintLines([{ phrase: "каждое утро", meaning: "every morning" }], [{ phrase: "одевается сама каждое утро", meaning: "dresses herself every morning" }, { phrase: "сама", meaning: "herself" }]), "каждое утро — every morning\n+ сама — herself");
-  const three = [{ phrase: "а", meaning: "1" }, { phrase: "б", meaning: "2" }, { phrase: "в", meaning: "" }, { phrase: "г", meaning: "4" }];
-  assert.equal(hintLines(three, suggestions), "а — 1\nб — 2\nв\nг — 4");
-  assert.deepEqual(readHint("+ каждое утро — every morning"), { suggested: true, phrase: "каждое утро", meaning: "every morning" });
-  assert.deepEqual(readHint("в"), { suggested: false, phrase: "в", meaning: "" });
-  // Tapped, a suggestion becomes one of theirs, and is saved with the line it comes from.
-  assert.equal(withHintSaved("одевается — gets dressed\n+ сама — herself", "сама"), "одевается — gets dressed\nсама — herself");
-  assert.equal(lineWith(video, "площадка", 38, 45)?.start, 40);
-  assert.equal(lineWith(video, "зоопарк"), undefined);
+  // The app keeps the questions with the discussion and counts which have been asked.
+  const written = (question: string, hints: { phrase: string; meaning: string }[]) => ({ phrase: "", meaning: "", question, translation: "", hints });
+  const old = { phrase: "", meaning: "", question: "Старый вопрос?", from: 0, to: 5 };
+  let chat: any = { ...makeVideoConversation({ youtubeId: "pyqW-FJwKDE", title: "Sabrina", language: "ru-RU" } as any, "en-US"), questions: [
+    old,
+    written(questions[0], [{ phrase: "одевается сама", meaning: "gets dressed herself" }, { phrase: "каждое утро", meaning: "every morning" }, { phrase: "уже", meaning: "" }]),
+    written(questions[1], []),
+  ] };
+  // Questions kept from the earlier way, without hints of their own, are passed over.
+  assert.deepEqual(coachQuestionsOf(chat).map((item) => item.question), questions);
+  assert.deepEqual(askedNumbers(chat), []);
+  chat = withQuestionAsked(chat, 1);
+  assert.deepEqual(askedNumbers(chat), [1]);
+  assert.equal(withQuestionAsked(chat, 9), chat);
+  // Once all have been asked, none is listed, and the next asking starts the round again.
+  chat = withQuestionAsked(chat, 2);
+  assert.deepEqual(askedNumbers(chat), []);
+  chat = withQuestionAsked(chat, 2);
+  assert.deepEqual(askedNumbers(chat), [2]);
+  // A hint that holds one of the learner's saved phrases is theirs; the rest are suggestions to tap and save.
+  assert.equal(coachHints(coachQuestionsOf(chat)[0], ["одевается", "зоопарк"]), "одевается сама — gets dressed herself\n+ каждое утро — every morning\n+ уже");
+  assert.equal(coachHints(coachQuestionsOf(chat)[0], ["она одевается сама каждое утро"]), "одевается сама — gets dressed herself\nкаждое утро — every morning\n+ уже");
+  assert.equal(coachHints(coachQuestionsOf(chat)[1], ["одевается"]), "");
+});
+
+test("a video with many questions is taken a session at a time", async () => {
+  const { allCoachQuestionsOf, askedNumbers, coachQuestionsOf, makeVideoConversation, sessionOf, sessionsFor, withNextSession, withQuestionAsked } = await import("../src/core/videos");
+  // About fifteen to a session: two sessions above twenty questions, three above forty-five.
+  assert.deepEqual([15, 20, 21, 30, 45, 46, 60].map(sessionsFor), [1, 1, 2, 2, 2, 3, 3]);
+  const chatWith = (count: number) => ({ ...makeVideoConversation({ youtubeId: "pyqW-FJwKDE", title: "Sabrina", language: "ru-RU" } as any, "en-US"),
+    questions: Array.from({ length: count }, (_, index) => ({ phrase: "", meaning: "", question: `Вопрос ${index + 1}?`, translation: "", hints: [] })) }) as any;
+  // Twenty or fewer are one session: all of them.
+  assert.equal(coachQuestionsOf(chatWith(20)).length, 20);
+  assert.deepEqual(sessionOf(chatWith(20)), { session: 0, sessions: 1 });
+  // Twenty-six are two sessions of every other question, each running the length of the video.
+  let chat = chatWith(26);
+  assert.deepEqual(coachQuestionsOf(chat).map((item) => item.question).slice(0, 3), ["Вопрос 1?", "Вопрос 3?", "Вопрос 5?"]);
+  assert.equal(coachQuestionsOf(chat).length, 13);
+  // What is asked is counted within the session, by its own numbering.
+  chat = withQuestionAsked(chat, 2);
+  assert.deepEqual(askedNumbers(chat), [2]);
+  assert.equal(allCoachQuestionsOf(chat)[2].times, 1);
+  // Starting again moves on to the other half, with nothing asked; then round to the first.
+  chat = withNextSession(chat);
+  assert.deepEqual(sessionOf(chat), { session: 1, sessions: 2 });
+  assert.deepEqual(coachQuestionsOf(chat).map((item) => item.question).slice(0, 2), ["Вопрос 2?", "Вопрос 4?"]);
+  assert.deepEqual(askedNumbers(chat), []);
+  assert.equal(sessionOf(withNextSession(chat)).session, 0);
+  // Fifty are three sessions of every third question.
+  const three = chatWith(50);
+  assert.deepEqual(sessionOf(three).sessions, 3);
+  assert.deepEqual(coachQuestionsOf(three).map((item) => item.question).slice(0, 3), ["Вопрос 1?", "Вопрос 4?", "Вопрос 7?"]);
+  assert.deepEqual([0, 1, 2].map((session) => coachQuestionsOf({ ...three, session }).length), [17, 17, 16]);
+  // A discussion with one session stays on it when started again.
+  assert.equal(sessionOf(withNextSession(chatWith(12))).session, 0);
 });

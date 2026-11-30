@@ -112,6 +112,8 @@ export const conversationSchema = z.object({
   roleplay: roleplayPracticeSchema.optional(),
   // The one discussion of a "Watch and repeat" video. Its words are those saved from the video.
   video: z.object({ youtubeId: z.string().regex(/^[A-Za-z0-9_-]{6,20}$/), title: z.string().max(200) }).optional(),
+  // For a video's discussion with many questions: which session of them it is on, from 0.
+  session: z.number().int().min(0).max(2).optional(),
   // For a video's discussion: questions prepared from the sentences its saved
   // words came from, one for each word, and from other lines of the video when
   // few words were saved; those have an empty phrase. `at` is where in the video the word
@@ -129,6 +131,8 @@ export const conversationSchema = z.object({
     translation: z.string().max(600).optional(),
     from: z.number().min(0).optional(),
     to: z.number().min(0).optional(),
+    // The hints its writer gave with it: snippets of the answer, each with its meaning.
+    hints: z.array(z.object({ phrase: z.string().max(300), meaning: z.string().max(300) })).max(8).optional(),
     // Words from that part suggested for the answer, shown when the learner
     // has saved few of their own there.
     suggestions: z.array(z.object({ phrase: z.string().max(300), meaning: z.string().max(300) })).max(4).optional(),
