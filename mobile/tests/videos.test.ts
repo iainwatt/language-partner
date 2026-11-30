@@ -468,45 +468,88 @@ test("the partner is the coach for a video's questions, and says which one each 
   chat = withQuestionAsked(chat, 1);
   assert.deepEqual(askedNumbers(chat), [1]);
   assert.equal(withQuestionAsked(chat, 9), chat);
-  // Once all have been asked, none is listed, and the next asking starts the round again.
+  // Once all have been asked they are all listed: the batch is done, and is not gone round again.
   chat = withQuestionAsked(chat, 2);
-  assert.deepEqual(askedNumbers(chat), []);
-  chat = withQuestionAsked(chat, 2);
-  assert.deepEqual(askedNumbers(chat), [2]);
+  assert.deepEqual(askedNumbers(chat), [1, 2]);
   // A hint that holds one of the learner's saved phrases is theirs; the rest are suggestions to tap and save.
   assert.equal(coachHints(coachQuestionsOf(chat)[0], ["одевается", "зоопарк"]), "одевается сама — gets dressed herself\n+ каждое утро — every morning\n+ уже");
   assert.equal(coachHints(coachQuestionsOf(chat)[0], ["она одевается сама каждое утро"]), "одевается сама — gets dressed herself\nкаждое утро — every morning\n+ уже");
   assert.equal(coachHints(coachQuestionsOf(chat)[1], ["одевается"]), "");
 });
 
-test("a video with many questions is taken a session at a time", async () => {
-  const { allCoachQuestionsOf, askedNumbers, coachQuestionsOf, makeVideoConversation, sessionOf, sessionsFor, withNextSession, withQuestionAsked } = await import("../src/core/videos");
-  // About fifteen to a session: two sessions above twenty questions, three above forty-five.
-  assert.deepEqual([15, 20, 21, 30, 45, 46, 60].map(sessionsFor), [1, 1, 2, 2, 2, 3, 3]);
+test("a video's questions are taken ten at a time, with a count of how far through the learner is", async () => {
+  const { allCoachQuestionsOf, askedNumbers, coachQuestionsOf, makeVideoConversation, questionProgress, questionsDone, sessionOf, sessionsFor, withNextSession, withQuestionAsked } = await import("../src/core/videos");
+  // Ten to a batch. A last batch of four or fewer goes with the one before.
+  assert.deepEqual([5, 10, 14, 15, 20, 23, 25, 30, 60].map(sessionsFor), [1, 1, 1, 2, 2, 2, 3, 3, 6]);
   const chatWith = (count: number) => ({ ...makeVideoConversation({ youtubeId: "pyqW-FJwKDE", title: "Sabrina", language: "ru-RU" } as any, "en-US"),
     questions: Array.from({ length: count }, (_, index) => ({ phrase: "", meaning: "", question: `Вопрос ${index + 1}?`, translation: "", hints: [] })) }) as any;
-  // Twenty or fewer are one session: all of them.
-  assert.equal(coachQuestionsOf(chatWith(20)).length, 20);
-  assert.deepEqual(sessionOf(chatWith(20)), { session: 0, sessions: 1 });
-  // Twenty-six are two sessions of every other question, each running the length of the video.
-  let chat = chatWith(26);
-  assert.deepEqual(coachQuestionsOf(chat).map((item) => item.question).slice(0, 3), ["Вопрос 1?", "Вопрос 3?", "Вопрос 5?"]);
-  assert.equal(coachQuestionsOf(chat).length, 13);
-  // What is asked is counted within the session, by its own numbering.
+  assert.equal(coachQuestionsOf(chatWith(14)).length, 14);
+  assert.deepEqual(sessionOf(chatWith(14)), { session: 0, sessions: 1 });
+  // Batches run in the order of the video: the first ten, then the rest.
+  let chat = chatWith(23);
+  assert.deepEqual(coachQuestionsOf(chat).map((item) => item.question), Array.from({ length: 10 }, (_, index) => `Вопрос ${index + 1}?`));
+  assert.deepEqual([0, 1].map((session) => coachQuestionsOf({ ...chat, session }).length), [10, 13]);
+  assert.deepEqual([0, 1, 2].map((session) => coachQuestionsOf({ ...chatWith(25), session }).length), [10, 10, 5]);
+  // How far through the batch, for the learner to see; done once every one has been asked.
+  assert.deepEqual(questionProgress(chat), { asked: 0, total: 10 });
   chat = withQuestionAsked(chat, 2);
   assert.deepEqual(askedNumbers(chat), [2]);
-  assert.equal(allCoachQuestionsOf(chat)[2].times, 1);
-  // Starting again moves on to the other half, with nothing asked; then round to the first.
-  chat = withNextSession(chat);
+  assert.equal(allCoachQuestionsOf(chat)[1].times, 1);
+  assert.deepEqual(questionProgress(chat), { asked: 1, total: 10 });
+  assert.equal(questionsDone(chat), false);
+  for (let number = 1; number <= 10; number++) chat = withQuestionAsked(chat, number);
+  assert.equal(questionsDone(chat), true);
+  // Starting again moves on to the next batch, with nothing asked and no recall round; then round to the first.
+  chat = withNextSession({ ...chat, recall: { words: [{ phrase: "уже", meaning: "already" }], found: [] } });
   assert.deepEqual(sessionOf(chat), { session: 1, sessions: 2 });
-  assert.deepEqual(coachQuestionsOf(chat).map((item) => item.question).slice(0, 2), ["Вопрос 2?", "Вопрос 4?"]);
+  assert.equal(chat.recall, undefined);
+  assert.deepEqual(coachQuestionsOf(chat).map((item) => item.question).slice(0, 2), ["Вопрос 11?", "Вопрос 12?"]);
   assert.deepEqual(askedNumbers(chat), []);
   assert.equal(sessionOf(withNextSession(chat)).session, 0);
-  // Fifty are three sessions of every third question.
-  const three = chatWith(50);
-  assert.deepEqual(sessionOf(three).sessions, 3);
-  assert.deepEqual(coachQuestionsOf(three).map((item) => item.question).slice(0, 3), ["Вопрос 1?", "Вопрос 4?", "Вопрос 7?"]);
-  assert.deepEqual([0, 1, 2].map((session) => coachQuestionsOf({ ...three, session }).length), [17, 17, 16]);
-  // A discussion with one session stays on it when started again.
   assert.equal(sessionOf(withNextSession(chatWith(12))).session, 0);
+});
+
+test("after a batch the learner talks freely and brings in the phrases that were its hints", async () => {
+  const { makeVideoConversation, recallLeft, recallWords } = await import("../src/core/videos");
+  const { chatInstruction, executeLlm, llmRequestSchema } = await import("../server/llm");
+  const hint = (phrase: string, meaning = `meaning of ${phrase}`) => ({ phrase, meaning });
+  const question = (text: string, hints: { phrase: string; meaning: string }[]) => ({ phrase: "", meaning: "", question: text, translation: "", hints, times: 1 });
+  const chat: any = { ...makeVideoConversation({ youtubeId: "pyqW-FJwKDE", title: "Sabrina", language: "ru-RU" } as any, "en-US"), questions: [
+    question("Один?", [hint("она понимает, когда вы куда-то идёте"), hint("уже"), hint("одевается сама"), hint("без значения", "")]),
+    question("Два?", [hint("уже"), hint("вы с ней договариваетесь"), hint("каждое утро"), ...Array.from({ length: 12 }, (_, index) => hint(`слово номер ${index + 10}`))]),
+  ] };
+  // Ten at most, each once, and only those with a meaning to show. The learner's own saved phrases come before the suggestions, and shorter before longer.
+  const words = recallWords(chat, ["договариваетесь", "одевается сама каждый день"]);
+  assert.equal(words.length, 10);
+  assert.deepEqual(words.slice(0, 4).map((word) => word.phrase), ["одевается сама", "вы с ней договариваетесь", "уже", "каждое утро"]);
+  assert.ok(!words.some((word) => word.phrase === "без значения"));
+  assert.ok(!words.some((word) => word.phrase === "она понимает, когда вы куда-то идёте"));
+  // Those found go; the rest are left.
+  assert.deepEqual(recallLeft({ ...chat, recall: { words: words.slice(0, 3), found: ["уже"] } }).map((word) => word.phrase), ["одевается сама", "вы с ней договариваетесь"]);
+
+  const settings = { native: "en-US", target: "ru-RU", provider: "openai", model: "gpt-5.4-mini", mode: "api", autoSpeak: false } as const;
+  const video = { youtubeId: "pyqW-FJwKDE", title: "Sabrina", words: [], transcript: "Она уже одевается сама." };
+  const history = [{ id: "a", role: "assistant", text: "Два?", final: true, createdAt: "" }, { id: "b", role: "user", text: "она уже одевается сама", final: true, createdAt: "" }];
+  const answering = (text: string) => (async () => ({ ok: true, status: 200, headers: new Headers(), json: async () => ({ output_text: text, output: [{ content: [{ type: "output_text", text }] }], usage: {} }), text: async () => "" })) as unknown as typeof fetch;
+  const reply = (question: number | null) => answering(JSON.stringify({ reply: "Да, верно.", natural: null, corrections: [], misheard: [], meant: null, speaker: null, question }));
+  // The answer to the last question: the coach says whether it is right and asks nothing, whatever number it names.
+  const last = llmRequestSchema.parse({ action: "generate", settings, messages: history, video, videoQuestions: ["Один?", "Два?"], videoAsked: [1, 2] });
+  assert.match(chatInstruction(last as any), /Every one of them has been asked\. Say in a sentence whether the learner's answer matches the video, and what was said if it does not, and nothing more/);
+  assert.deepEqual(await executeLlm(last as any, { openai: "k" }, reply(1)), { text: "Да, верно." });
+  // Talking freely: the coach keeps them talking and is not given the questions again.
+  const free = llmRequestSchema.parse({ action: "generate", settings, messages: history, video, videoQuestions: ["Один?", "Два?"], videoAsked: [1, 2], videoRecall: true });
+  const told = chatInstruction(free as any);
+  assert.match(told, /are now talking about it freely, trying to bring in phrases they met in it\. Reply briefly and naturally to what they say, and keep them talking with one short question of your own about the video/);
+  assert.doesNotMatch(told, /These questions were prepared/);
+  assert.deepEqual(await executeLlm(free as any, { openai: "k" }, reply(2)), { text: "Да, верно." });
+
+  // Which phrases were used is asked of the model, which is told that any form of the words counts.
+  let sent = "";
+  const asked = llmRequestSchema.parse({ action: "recalled", settings, text: "она уже сама одевалась", phrases: ["одевается сама", "каждое утро", "уже"] });
+  const found: any = await executeLlm(asked as any, { openai: "k" }, (async (_url: string, options: any) => { sent = String(options.body); return (answering(JSON.stringify({ used: [1, 3, 3, 9, 0] })) as any)(); }) as unknown as typeof fetch);
+  // Numbers from the list, each once.
+  assert.deepEqual(found, { recalled: [1, 3] });
+  assert.match(sent, /in any grammatical form and in any order/);
+  assert.match(sent, /phrases_used/);
+  assert.deepEqual(await executeLlm(asked as any, { openai: "k" }, answering("not json")), { recalled: [] });
 });

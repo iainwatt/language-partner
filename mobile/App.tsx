@@ -76,6 +76,7 @@ import { audio } from "./src/services/nativeAudio";
 import {
   reply,
   replyWithCorrections,
+  recalledPhrases,
   drillItems,
   summarizeConversation,
   translate,
@@ -105,7 +106,7 @@ import { defaultReadingSpeed, meaningKey, restKey } from "./src/core/practice";
 import { PracticeScreen } from "./src/ui/PracticeScreen";
 import { VideoScreen, VideosScreen } from "./src/ui/VideoScreen";
 import { removeVideo, useAdmin, useVideos } from "./src/services/videos";
-import { addedToday, allCoachQuestionsOf, askedNumbers, coachHints, coachQuestionsOf, sessionOf, withNextSession, lineWith, readHint, withHintSaved, withQuestionAsked, linksPerDay, linkVideoEntries, makeVideoConversation, savedFromLink, videoContext, videoContextId, youtubeId, type Video } from "./src/core/videos";
+import { addedToday, allCoachQuestionsOf, askedNumbers, coachHints, coachQuestionsOf, questionProgress, questionsDone, recallLeft, recallWords, sessionOf, withNextSession, lineWith, readHint, withHintSaved, withQuestionAsked, linksPerDay, linkVideoEntries, makeVideoConversation, savedFromLink, videoContext, videoContextId, youtubeId, type Video } from "./src/core/videos";
 import { RecordScreen } from "./src/ui/RecordScreen";
 import { ReadingScreen, type ReadingSource } from "./src/ui/ReadingScreen";
 import { saveReading, useReadings } from "./src/services/readings";
@@ -710,6 +711,16 @@ function LanguagePartner() {
       // written for the video and takes the learner through them.
       const prepared = conversation.video ? coachQuestionsOf(conversation) : [];
       const drill = conversation.grammar?.point && conversation.drill?.items.length ? conversation.drill : undefined;
+      // After a batch of a video's questions the learner talks freely and tries
+      // to use the phrases that were its hints. Which of those still left are in
+      // what they just said is asked alongside the reply; failing to find out finds none.
+      const left = recallLeft(conversation);
+      const said = messages.filter((message) => message.role === "user").at(-1)?.text ?? "";
+      const using = conversation.recall && left.length
+        ? recalledPhrases(said, left.map((word) => word.phrase), settings).catch(() => [] as number[])
+        : undefined;
+      // This turn answers the last question of the batch: the recall round begins after the reply.
+      const finishing = !conversation.recall && questionsDone(conversation);
       const { text: answer, corrections, meant, speaker, question: number } = await replyWithCorrections(
         messages,
         settings,
@@ -724,7 +735,7 @@ function LanguagePartner() {
         askSpeaker,
         // In an ordinary chat the partner is told what the learner has saved in it.
         conversation.video ? undefined : contextEntries(data!.entries, contextId(conversation)),
-        prepared.length ? { questions: prepared.map((item) => item.question), asked: askedNumbers(conversation) } : undefined,
+        prepared.length ? { questions: prepared.map((item) => item.question), asked: askedNumbers(conversation), recall: !!conversation.recall } : undefined,
         // In a drill the coach marks the item in front of the learner and says which comes next.
         drill ? {
           ...(drill.given ? { current: { ...drill.items[drill.given - 1], number: drill.given } } : {}),
@@ -754,6 +765,15 @@ function LanguagePartner() {
       ]);
       if (asked)
         await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id !== conversation.id ? item : withQuestionAsked(item, number!))) }));
+      // Phrases the learner brought in come off the list.
+      const used = using ? (await using).map((index) => left[index].phrase) : [];
+      if (used.length)
+        await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === conversation.id && item.recall ? { ...item, recall: { ...item.recall, found: [...new Set([...item.recall.found, ...used])].slice(0, 10) } } : item)) }));
+      // The batch is done: the phrases that were its hints, for the learner to bring into talking freely.
+      if (finishing) {
+        const words = recallWords(conversation, contextEntries(data!.entries, conversation.id).map((entry) => entry.phrase));
+        await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === conversation.id ? { ...item, recall: { words, found: [] } } : item)) }));
+      }
       // The learner was given the next item of the drill: more are written when few are left.
       if (drill && number === drill.given + 1) {
         await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === conversation.id && item.drill ? { ...item, drill: { ...item.drill, given: number } } : item)) }));
@@ -899,8 +919,13 @@ function LanguagePartner() {
       if (!written.length) return chat;
       const questions = written.slice(0, 60).map((item) => ({ phrase: "", meaning: "", question: item.question, translation: item.translation, hints: item.hints.slice(0, 8) }));
       // A newly written set starts at its first session.
-      await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === chat.id ? { ...item, questions, session: 0 } : item)) }));
-      return { ...chat, questions, session: 0 };
+      await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => {
+        if (item.id !== chat.id) return item;
+        const { recall: _recall, ...rest } = item;
+        return { ...rest, questions, session: 0 };
+      }) }));
+      const { recall: _recall, ...rest } = chat;
+      return { ...rest, questions, session: 0 };
     } catch {
       return chat;
     } finally {
@@ -1282,7 +1307,13 @@ function LanguagePartner() {
     ? latestContextChat(sheetContext)
     : undefined;
   const sheetSummaryLanguage = sheetContext?.native;
-  const status = busy
+  // Where the learner is in a video's questions, or in recalling its phrases after them.
+  const progress = conversation.video && coachQuestionsOf(conversation).length
+    ? conversation.recall
+      ? !conversation.recall.words.length ? "" : recallLeft(conversation).length ? `${recallLeft(conversation).length} of ${conversation.recall.words.length} phrases to use · ` : "All phrases used · "
+      : questionProgress(conversation).asked ? `Question ${questionProgress(conversation).asked} of ${questionProgress(conversation).total} · ` : ""
+    : "";
+  const status = progress + (busy
     ? "Connecting · waiting for reply"
     : audioState === "listening"
       ? `Listening in ${languageName(audio.owner === "chat" ? conversation.target : conversation.native)}`
@@ -1294,7 +1325,7 @@ function LanguagePartner() {
             ? "Microphone needs attention"
             : audioState === "paused"
               ? "Paused · ready when you are"
-              : "Ready when you are";
+              : "Ready when you are");
   const filtered = data.entries.filter((e) =>
     (!tagFilter || e.tags?.includes(tagFilter)) &&
     `${e.phrase} ${e.meaning}`
@@ -1404,7 +1435,7 @@ function LanguagePartner() {
                   {/* A video with many questions is taken a session at a time. */}
                   {sessionOf(conversation).sessions > 1 && (
                     <Label muted>
-                      Session {sessionOf(conversation).session + 1} of {sessionOf(conversation).sessions} · {coachQuestionsOf(conversation).length} questions. Start again for the next session.
+                      Part {sessionOf(conversation).session + 1} of {sessionOf(conversation).sessions} · {coachQuestionsOf(conversation).length} questions. Start again for the next part.
                     </Label>
                   )}
                   <View style={s.wrap}>
@@ -1561,6 +1592,38 @@ function LanguagePartner() {
                   )}
                 </View>
               ))}
+              {/* After a batch of a video's questions: what its phrases mean, for the learner to
+                  bring the phrases themselves into talking freely. One goes when it is used. */}
+              {conversation.video && conversation.recall && conversation.recall.words.length > 0 && (
+                <View style={[s.card, { alignSelf: "stretch" }]}>
+                  <Text style={s.eyebrow}>Now in your own words</Text>
+                  {recallLeft(conversation).length > 0 ? (
+                    <>
+                      <Label muted>
+                        {conversation.recall.shown
+                          ? "These are the ones still to use."
+                          : "Talk about the video and use as many of these as you can remember. Each one goes when you use it."}
+                      </Label>
+                      <View style={s.wrap}>
+                        {recallLeft(conversation).map((word) => (
+                          <View key={word.phrase} style={styles.pill} accessible
+                            accessibilityLabel={conversation.recall!.shown ? `${word.meaning}: ${word.phrase}` : word.meaning}>
+                            <Text style={styles.pillText}>{word.meaning}</Text>
+                            {conversation.recall!.shown && <Text style={styles.pillPhrase}>{word.phrase}</Text>}
+                          </View>
+                        ))}
+                      </View>
+                      {!conversation.recall.shown && (
+                        <Button small onPress={() => void mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === conversation.id && item.recall ? { ...item, recall: { ...item.recall, shown: true } } : item)) }))}>
+                          Show me the ones left
+                        </Button>
+                      )}
+                    </>
+                  ) : (
+                    <Label muted>You used all {conversation.recall.words.length}. Start the conversation again for the next questions.</Label>
+                  )}
+                </View>
+              )}
               {!busy && conversation.roleplay && !conversation.messages.length && (
                 <Button small icon={RotateCcw} onPress={() => void safely(() => prepareRoleplayOpening(conversation))}>Retry roleplay</Button>
               )}
@@ -2944,6 +3007,10 @@ const styles = StyleSheet.create({
     borderLeftColor: c.accent,
   },
   hints: { alignSelf: "stretch", gap: 2 },
+  // What a phrase to recall means: a pill with a line round it.
+  pill: { borderWidth: 1, borderColor: c.line, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: c.paper },
+  pillText: { color: c.ink, fontFamily: fonts.sans, fontSize: 15, lineHeight: 20 },
+  pillPhrase: { color: c.accentText, fontFamily: fonts.serif, fontSize: 16, lineHeight: 22 },
   translationText: { alignSelf: "stretch", color: c.muted, fontFamily: fonts.serif, fontSize: 17, lineHeight: 25 },
   hintText: { color: c.muted, fontFamily: fonts.serif, fontSize: 18, lineHeight: 27 },
   hintWord: { color: c.ink, fontWeight: "700" },

@@ -118,7 +118,15 @@ export const conversationSchema = z.object({
   // learner has been given so far.
   drill: z.object({ items: z.array(drillItemSchema).max(400), given: z.number().int().min(0).max(400) }).optional(),
   // For a video's discussion with many questions: which session of them it is on, from 0.
-  session: z.number().int().min(0).max(2).optional(),
+  session: z.number().int().min(0).max(9).optional(),
+  // After a batch of a video's questions: the phrases the learner is trying to
+  // bring into free talk about it, those found in what they have said so far,
+  // and whether the ones left have been shown to them.
+  recall: z.object({
+    words: z.array(z.object({ phrase: z.string().max(300), meaning: z.string().max(300) })).max(10),
+    found: z.array(z.string().max(300)).max(10),
+    shown: z.boolean().optional(),
+  }).optional(),
   // For a video's discussion: questions prepared from the sentences its saved
   // words came from, one for each word, and from other lines of the video when
   // few words were saved; those have an empty phrase. `at` is where in the video the word

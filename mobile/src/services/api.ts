@@ -67,7 +67,7 @@ export async function replyWithCorrections(
   lexicon?: { phrase: string; meaning: string }[],
   // In a video's discussion: the questions prepared for the video, which the
   // partner takes the learner through, and the numbers of those already asked.
-  coach?: { questions: string[]; asked: number[] },
+  coach?: { questions: string[]; asked: number[]; recall?: boolean },
   // In a grammar drill whose items are written: the item in front of the
   // learner and the one after it. The reply says which was put under it.
   drill?: { current?: DrillItem & { number: number }; next?: DrillItem & { number: number } },
@@ -82,7 +82,7 @@ export async function replyWithCorrections(
     ...(learnerName && !settings.speaker ? { learnerName: learnerName.slice(0, 60) } : {}),
     askSpeaker: askSpeaker && !settings.speaker,
     ...(lexicon?.length && !video && !practice && !grammar && !roleplay ? { lexicon: scriptWords(lexicon, 60) } : {}),
-    ...(video && coach?.questions.length ? { videoQuestions: coach.questions.slice(0, 40).map((question) => question.slice(0, 600)), ...(coach.asked.length ? { videoAsked: coach.asked } : {}) } : {}),
+    ...(video && coach?.questions.length ? { videoQuestions: coach.questions.slice(0, 40).map((question) => question.slice(0, 600)), ...(coach.asked.length ? { videoAsked: coach.asked } : {}), ...(coach.recall ? { videoRecall: true } : {}) } : {}),
     ...(practice ? { practice } : {}),
     ...(grammar ? { grammar } : {}),
     ...(grammar && drill && (drill.current || drill.next) ? { drill } : {}),
@@ -116,6 +116,13 @@ export async function videoQuestions(
     words: saved.filter((phrase) => phrase.trim()).slice(0, 150).map((phrase) => ({ phrase: phrase.trim().slice(0, 300), meaning: "" })),
     ...(asked.length ? { asked: asked.slice(-60).map((question) => question.slice(0, 600)) } : {}),
   }, writerTimeout)).videoQuestions ?? [];
+}
+// Which of some phrases the learner used in what they said: their places in
+// the list, from 0. Nothing found when it cannot be asked.
+export async function recalledPhrases(text: string, phrases: string[], settings: Settings): Promise<number[]> {
+  if (settings.mode !== "api" || !text.trim() || !phrases.length) return [];
+  const used = (await call<{ recalled?: number[] }>({ action: "recalled", settings, text: text.trim().slice(0, 4000), phrases: phrases.slice(0, 10).map((phrase) => phrase.slice(0, 300)) })).recalled ?? [];
+  return used.map((number) => number - 1).filter((index) => index >= 0 && index < phrases.length);
 }
 // The items of a grammar drill, written in one go by the writer. `asked` is
 // the sentences the learner has had already, when more are wanted.

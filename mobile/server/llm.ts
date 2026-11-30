@@ -24,6 +24,7 @@ import {
   annotatePromptVersion,
   chatPrompt,
   drillPrompt,
+  recallPrompt,
   grammarPrompt,
   meaningsPrompt,
   meaningsPromptVersion,
@@ -47,6 +48,7 @@ import {
   questionsSchemaFormat,
   videoChatSchemaFormat,
   drillChatSchemaFormat,
+  recalledSchemaFormat,
   drillItemsSchemaFormat,
   grammarChatSchemaFormat,
   videoQuestionsSchemaFormat,
@@ -98,6 +100,8 @@ export const llmRequestSchema = z.discriminatedUnion("action", [
     // numbers (from 1) of those already asked.
     videoQuestions: z.array(z.string().trim().min(1).max(600)).max(40).optional(),
     videoAsked: z.array(z.number().int().min(1).max(40)).max(40).optional(),
+    // The questions are done and the learner is talking about the video freely.
+    videoRecall: z.boolean().optional(),
     // In a grammar drill whose items are written already: the item the learner
     // has in front of them, if any, and the one after it, each with its number.
     drill: z.object({
@@ -216,6 +220,15 @@ export const llmRequestSchema = z.discriminatedUnion("action", [
     text: z.string().max(16000).default(""),
   }).refine((input) => (input.step === "write" ? !!input.outline : input.step === "rests" ? input.sentences.length > 0 : !!input.text.trim() && (input.step !== "meanings" || input.phrases.length > 0)), {
     message: "This script step is missing what it works from.",
+  }),
+  z.object({
+    // Which of some phrases the learner used in what they just said.
+    action: z.literal("recalled"),
+    conversationSessionId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/).optional(),
+    trackPractice: z.boolean().optional(),
+    settings,
+    text: z.string().trim().min(1).max(4000),
+    phrases: z.array(z.string().trim().min(1).max(300)).min(1).max(10),
   }),
   z.object({
     // The items of a grammar drill, written in one go before the session.
@@ -375,6 +388,9 @@ type GenerateRequest = Extract<LlmRequest, { action: "generate" }>;
 // says how to be a partner, and each rule added beside it made it worse at
 // that. Translating a reply, and offering the learner's saved words as hints,
 // are separate requests made after the reply.
+// Whether every prepared question of a video's discussion has been asked.
+const videoFinished = (input: GenerateRequest) =>
+  !!input.video && !!input.videoQuestions?.length && new Set(input.videoAsked ?? []).size >= input.videoQuestions.length;
 function context(input: GenerateRequest) {
   if (input.practice || input.grammar || input.roleplay) return "";
   const target = languageName(input.settings.target);
@@ -396,7 +412,15 @@ function context(input: GenerateRequest) {
         (questions.length
           // The questions were written ahead by their teacher. The partner is the
           // coach who takes the learner through them, and says which one it asked.
-          ? ` You are their language coach for it. These questions were prepared for them, in the order of the video: ${JSON.stringify(questions.map((question, index) => ({ number: index + 1, question })))}. Take the learner through them, one at a time and in order. The app puts the question under your reply as it is written, so do not write it out yourself: set "question" to the number of the one the learner should have next. When they answer, say in a sentence whether it matches the video, and what was said if it does not, and give the number of the next question. If they want to talk about something else, go with them for a few turns at most, setting "question" to null and keeping the talk going yourself, and then come back to the questions.${input.videoAsked?.length ? ` Already asked: ${[...new Set(input.videoAsked)].sort((a, b) => a - b).join(", ")}.` : ""}`
+          ? (input.videoRecall
+            // The questions are done: the learner talks about the video freely,
+            // trying to bring in phrases from it, and the coach keeps them talking.
+            ? ` You are their language coach for it. They have been through the questions on it and are now talking about it freely, trying to bring in phrases they met in it. Reply briefly and naturally to what they say, and keep them talking with one short question of your own about the video. Set "question" to null.`
+            : ` You are their language coach for it. These questions were prepared for them, in the order of the video: ${JSON.stringify(questions.map((question, index) => ({ number: index + 1, question })))}.` +
+              (videoFinished(input)
+                // The learner's turn answers the last of them.
+                ? ` Every one of them has been asked. Say in a sentence whether the learner's answer matches the video, and what was said if it does not, and nothing more: the app moves them on from here. Set "question" to null.`
+                : ` Take the learner through them, one at a time and in order. The app puts the question under your reply as it is written, so do not write it out yourself: set "question" to the number of the one the learner should have next. When they answer, say in a sentence whether it matches the video, and what was said if it does not, and give the number of the next question. If they want to talk about something else, go with them for a few turns at most, setting "question" to null and keeping the talk going yourself, and then come back to the questions.${input.videoAsked?.length ? ` Already asked: ${[...new Set(input.videoAsked)].sort((a, b) => a - b).join(", ")}.` : ""}`))
           : ` This conversation is a comprehension check on the video, the kind a teacher gives after playing a recording: ask what was said in it, going through it in order. The questions are about the video, not about the learner's own life.` +
             (opening
               ? ` Start with one short question.`
@@ -721,7 +745,8 @@ export async function executeLlm(
     // names a question always ends with it, and the hints shown with a reply
     // are always those of the question in it. A discussion opens with the
     // first question not yet asked, whatever the coach named.
-    const questions = input.video ? (input.videoQuestions ?? []) : [];
+    // Once they have all been asked, or the learner is talking freely, none is put there.
+    const questions = input.video && !input.videoRecall && !videoFinished(input) ? (input.videoQuestions ?? []) : [];
     const number = reply.question && questions[reply.question - 1] ? reply.question
       : opening && questions.length ? (questions.findIndex((_, index) => !input.videoAsked?.includes(index + 1)) + 1 || 1)
       : undefined;
@@ -812,6 +837,23 @@ export async function executeLlm(
     return { text: raw.trim() };
   }
   const speaker = input.settings.speaker ? (input.settings.speaker === "male" ? "a man" : "a woman") : undefined;
+  if (input.action === "recalled") {
+    const answer = await generate(
+      input.settings,
+      [{ role: "user", text: JSON.stringify({ said: input.text, phrases: input.phrases.map((phrase, index) => ({ number: index + 1, phrase })) }) }],
+      recallPrompt(languageName(input.settings.target)),
+      keys, transport, observeUsage,
+      modelOptions("recalled", input.settings.model, undefined, { format: recalledSchemaFormat }),
+    );
+    // Numbers from the list, each once. An answer that cannot be read finds none.
+    let used: number[] = [];
+    try {
+      const parsed = JSON.parse(answer.trim()) as { used?: unknown };
+      if (Array.isArray(parsed.used))
+        used = [...new Set(parsed.used.filter((number): number is number => Number.isInteger(number) && number >= 1 && number <= input.phrases.length))];
+    } catch {}
+    return { recalled: used };
+  }
   if (input.action === "drillItems") {
     input.grammar = ownDrill(input.grammar, input.settings.target);
     const deadlineMs = Date.now() + WRITER_DEADLINE_MS;

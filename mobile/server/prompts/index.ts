@@ -8,6 +8,7 @@ import { chatPromptV6 } from "./chat.v6";
 import { chatPromptV7 } from "./chat.v7";
 import { chatPromptV8 } from "./chat.v8";
 import { drillPromptV0 } from "./drill.v0";
+import { recallPromptV0 } from "./recall.v0";
 import { drillPromptV1 } from "./drill.v1";
 import { grammarPromptV0 } from "./grammar.v0";
 import { scriptPromptV1 } from "./script.v1";
@@ -135,6 +136,10 @@ export const reviewPrompt = reviewPrompts[reviewPromptVersion];
 export const drillPrompts = { v0: drillPromptV0, v1: drillPromptV1 };
 export const drillPromptVersion: keyof typeof drillPrompts = "v1";
 export const drillPrompt = drillPrompts[drillPromptVersion];
+// Which of some phrases a learner used in what they said.
+export const recallPrompts = { v0: recallPromptV0 };
+export const recallPromptVersion: keyof typeof recallPrompts = "v0";
+export const recallPrompt = recallPrompts[recallPromptVersion];
 export const tagsPrompts = { v0: tagsPromptV0 };
 export const tagsPromptVersion: keyof typeof tagsPrompts = "v0";
 export const tagsPrompt = tagsPrompts[tagsPromptVersion];
