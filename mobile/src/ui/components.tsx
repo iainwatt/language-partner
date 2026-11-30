@@ -35,7 +35,7 @@ export const c = {
   shadow: "#28251E",
   overlay: "#28251E38",
   settingsOverlay: "#28251E60",
-  grammar: "#A8443D",
+  grammar: "#2E6A70",
   danger: "#9D4039",
 };
 export function Label({

@@ -146,7 +146,7 @@ final class PhraseSelectionView: ExpoView, UITextViewDelegate, UIGestureRecogniz
     let storage = textView.textStorage
     guard storage.length > 0, storage.string == sourceText else { return updateText() }
     let base = textColor ?? UIColor(red: 41/255, green: 45/255, blue: 42/255, alpha: 1)
-    let accent = accentColor ?? UIColor(red: 168/255, green: 68/255, blue: 61/255, alpha: 1)
+    let accent = accentColor ?? UIColor(red: 46/255, green: 106/255, blue: 112/255, alpha: 1)
     storage.beginEditing()
     storage.addAttribute(.foregroundColor, value: base, range: NSRange(location: 0, length: storage.length))
     for range in accentRanges where NSMaxRange(range) <= storage.length {
@@ -167,7 +167,7 @@ final class PhraseSelectionView: ExpoView, UITextViewDelegate, UIGestureRecogniz
       .paragraphStyle: paragraph
     ])
     let sourceLength = (sourceText as NSString).length
-    let accentColor = self.accentColor ?? UIColor(red: 168/255, green: 68/255, blue: 61/255, alpha: 1)
+    let accentColor = self.accentColor ?? UIColor(red: 46/255, green: 106/255, blue: 112/255, alpha: 1)
     for range in accentRanges where NSMaxRange(range) <= sourceLength {
       attributed.addAttributes([
         .foregroundColor: accentColor,
