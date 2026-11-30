@@ -241,3 +241,28 @@ export const videoChatSchemaFormat: JsonSchemaFormat = {
     required: [...(chatSchemaFormat.schema as { required: string[] }).required, "question"],
   },
 };
+
+// Tags for a batch of saved words. The tags allowed are named by the caller,
+// which has the list.
+export const wordTagsSchemaFormat = (tags: readonly string[]): JsonSchemaFormat => ({
+  name: "word_tags",
+  schema: {
+    type: "object",
+    properties: {
+      items: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            number: { type: "integer" },
+            tags: { type: "array", items: { type: "string", enum: [...tags] } },
+          },
+          required: ["number", "tags"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["items"],
+    additionalProperties: false,
+  },
+});

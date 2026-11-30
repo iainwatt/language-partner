@@ -300,7 +300,7 @@ test("a saved phrase is reviewed, and a better one waits on its card until accep
   assert.equal(write(entry).update.fields.suggestion, undefined);
   assert.ok(write(entry).updateMask.fieldPaths.includes("suggestion"));
   const rules = (await import("node:fs")).readFileSync("firestore.rules", "utf8");
-  assert.match(rules, /'conversationIds', 'example', 'suggestion', 'reviewed'\]\)/);
+  assert.match(rules, /'conversationIds', 'example', 'suggestion', 'reviewed', 'tags'\]\)/);
 });
 
 test("the script writer fits saved phrases to the sentence instead of pasting them in", () => {
@@ -324,6 +324,13 @@ test("phrases saved before reviews existed can be checked once each, oldest firs
   const { suggestion, ...settled } = entries.find((entry) => entry.id === newer.id)!;
   assert.deepEqual(unreviewed([settled]), []);
   assert.match((await import("node:fs")).readFileSync("firestore.rules", "utf8"), /'reviewed' in d\) \|\| d.reviewed is bool/);
+  // A phrase saved from a "Watch and repeat" video is how its speakers said it:
+  // it is never queued for the review, whenever it was saved.
+  const { fromVideo } = await import("../src/core/domain");
+  let mixed = saveEntry([], { phrase: "в очереди", meaning: "in a queue", native: "en-US", target: "ru-RU", conversationId: "video-pyqW-FJwKDE" }).entries;
+  mixed = saveEntry(mixed, { phrase: "я хочу кофе", meaning: "I want coffee", native: "en-US", target: "ru-RU", conversationId: "chat1" }).entries;
+  assert.deepEqual(unreviewed(mixed).map((entry) => entry.phrase), ["я хочу кофе"]);
+  assert.deepEqual(mixed.map((entry) => [entry.phrase, fromVideo(entry)]).sort(), [["в очереди", true], ["я хочу кофе", false]]);
 });
 
 test("the question about the learner's forms is asked once, then never again", async () => {
