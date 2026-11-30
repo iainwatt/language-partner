@@ -20,7 +20,7 @@ import { coachHints, readHint, transcriptWithHighlights, videoSchema, type Coach
 import { chatInstruction, llmRequestSchema, parseKeys } from "../mobile/server/llm";
 import { chatPrompts, chatPromptVersion, drillPrompts, drillPromptVersion, grammarPrompts, grammarPromptVersion, stepPrompts, stepPromptVersion, tagsPrompts, tagsPromptVersion } from "../mobile/server/prompts";
 import { allTags, knownTags, wordTypes } from "../mobile/src/core/tags";
-import { drillBatch, itemBlock, lessonForWriter, soundItems } from "../mobile/src/core/drills";
+import { drillBatch, itemBlock, lessonForWriter, soundItems, usesWord, wordsForDrill } from "../mobile/src/core/drills";
 import { generate } from "../mobile/server/providers";
 import { chatSchemaFormat, drillItemsSchemaFormat, grammarChatSchemaFormat, videoQuestionsSchemaFormat, wordTagsSchemaFormat } from "../mobile/server/schemas";
 import { judge } from "../mobile/evals/checks";
@@ -110,7 +110,15 @@ const families = {
     name: "Drill items",
     versions: Object.keys(drillPrompts),
     current: drillPromptVersion as string,
-    inputs: grammarTopics.filter((topic) => topic.point).map((topic) => ({ id: topic.id, name: topic.title, about: `${topic.description} Writes the ${drillBatch} items a session of this drill opens with.` })),
+    // A topic alone, or with saved words for the writer to build items around
+    // (version 1 on; version 0 is not told what they are for).
+    inputs: grammarTopics.filter((topic) => topic.point).flatMap((topic) => [
+      { id: topic.id, name: topic.title, about: `${topic.description} Writes the ${drillBatch} items a session of this drill opens with.` },
+      ...wordLists().map((list) => {
+        const words = wordsForDrill(list.words);
+        return { id: `${topic.id}|${list.id}`, name: `${topic.title} — with ${words.length} saved words from "${list.id}"`, about: `${topic.description} The writer is also given ${words.length} of the words in "${list.id}"${list.words.some((word) => word.tags?.length) ? ": its nouns and adjectives, by their tags" : ", which has no tags, so they are not only nouns and adjectives. Export it again once the dictionary is tagged"}.` };
+      }),
+    ]),
     text: (version: Version) => drillPrompts[version as keyof typeof drillPrompts](native, target, drillBatch),
   },
 };
@@ -118,7 +126,7 @@ type Family = keyof typeof families;
 
 // Saved words to tag: every list of words that has been exported, the whole
 // dictionary or one video's (see mobile/scripts/export-video-words.ts).
-type SavedWord = { phrase: string; meaning: string; example?: { text: string } };
+type SavedWord = { phrase: string; meaning: string; example?: { text: string }; tags?: string[] };
 function wordLists(): { id: string; words: SavedWord[] }[] {
   const folder = join("evals", "fixtures");
   return readdirSync(folder).filter((file) => file.endsWith(".words.json")).sort().flatMap((file) => {
@@ -205,16 +213,18 @@ async function runQuestions(prompt: string, input: string) {
 
 // A drill's items: the writer is given the topic's lesson, as the app gives it.
 function drillRequest(prompt: string, input: string) {
-  const topic = grammarTopics.find((item) => item.id === input && item.point);
+  const [topicId, listId] = input.split("|");
+  const topic = grammarTopics.find((item) => item.id === topicId && item.point);
   if (!topic) throw new Error("Choose a drill.");
+  const words = listId ? wordsForDrill(wordLists().find((list) => list.id === listId)?.words ?? []) : [];
   const model = managedModel("drillItems");
   const settings = { ...managedPartner, ...model, mode: "api" as const, native: "en-US", target: "ru-RU", autoSpeak: false };
-  const messages = [{ role: "user" as const, text: JSON.stringify({ lesson: lessonForWriter(topic.prompt) }) }];
+  const messages = [{ role: "user" as const, text: JSON.stringify({ lesson: lessonForWriter(topic.prompt), ...(words.length ? { words } : {}) }) }];
   const sent: Sent = { model: settings.model, effort: model.effort, format: drillItemsSchemaFormat.name, instruction: prompt, messages };
-  return { topic, settings, model, messages, sent };
+  return { topic, words, settings, model, messages, sent };
 }
 async function runDrill(prompt: string, input: string) {
-  const { topic, settings, model, messages, sent } = drillRequest(prompt, input);
+  const { topic, words, settings, model, messages, sent } = drillRequest(prompt, input);
   const raw = await generate(settings, messages, prompt, keys(), fetch, undefined, { effort: model.effort, format: drillItemsSchemaFormat });
   const written = (JSON.parse(raw).items ?? []) as { sentence?: string; said?: string }[];
   const kept = soundItems(written, topic.id.startsWith("accusative"));
@@ -222,7 +232,9 @@ async function runDrill(prompt: string, input: string) {
     kind: "drill" as const,
     written: written.length,
     // Each item as the learner would see it, under a heading when what it practises changes.
-    items: kept.map((item, index) => ({ ...item, shown: itemBlock(item, kept[index - 1], true) })),
+    // and which saved word it was built around, if any (a rough match).
+    items: kept.map((item, index) => ({ ...item, shown: itemBlock(item, kept[index - 1], true), word: usesWord(item, words) ?? "" })),
+    given: words.length,
     // Items the app would not give: nothing in brackets, nothing changed, or a repeat.
     dropped: written.filter((item) => !kept.some((had) => had.said === item.said)).map((item) => `${item.sentence ?? ""} → ${item.said ?? ""}`),
     raw,

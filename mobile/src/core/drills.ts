@@ -78,3 +78,23 @@ export function itemBlock(item: DrillItem, before: DrillItem | undefined, help: 
     ...(help && item.translation ? [item.translation] : []),
   ].join("\n");
 }
+
+// The saved words a drill's writer is given to build items around: nouns and
+// adjectives, by their tags, taken evenly through the dictionary. A list with
+// no tags at all (one exported before tagging) is taken as it is.
+export function wordsForDrill(entries: { phrase: string; meaning: string; tags?: string[] }[], limit = 40): { phrase: string; meaning: string }[] {
+  const tagged = entries.some((entry) => entry.tags?.length);
+  const fit = entries.filter((entry) => entry.phrase.trim().split(/\s+/).length <= 4 && (!tagged || entry.tags?.some((tag) => tag === "noun" || tag === "adjective")));
+  return fit
+    .filter((_, index) => fit.length <= limit || Math.floor((index * limit) / fit.length) !== Math.floor(((index - 1) * limit) / fit.length))
+    .map((entry) => ({ phrase: entry.phrase.trim(), meaning: entry.meaning.trim() }));
+}
+// Whether an item uses one of those words, in any form: a rough match on the
+// start of each of its longer words. For looking over a writer's work only.
+export function usesWord(item: { said: string }, words: { phrase: string }[]): string | undefined {
+  const said = flat(item.said);
+  return words.find((word) => {
+    const stems = flat(word.phrase).split(" ").filter((part) => part.length >= 4).map((part) => part.slice(0, Math.max(3, part.length - 2)));
+    return stems.length > 0 && stems.every((stem) => said.includes(stem));
+  })?.phrase;
+}

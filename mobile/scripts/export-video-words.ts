@@ -54,6 +54,8 @@ async function main() {
     phrase: String(entry.phrase),
     meaning: String(entry.meaning),
     ...(entry.example?.text ? { example: { text: String(entry.example.text), ...(entry.example.translation ? { translation: String(entry.example.translation) } : {}) } } : {}),
+    // What the word is and the form it is in, once the dictionary has been tagged.
+    ...(Array.isArray(entry.tags) && entry.tags.length ? { tags: entry.tags.map(String) } : {}),
   });
   if (everything) {
     const file = join("evals", "fixtures", `${name}.words.json`);
@@ -99,6 +101,8 @@ async function main() {
       phrase: String(entry.phrase),
       meaning: String(entry.meaning),
       ...(entry.example?.text ? { example: { text: String(entry.example.text), ...(entry.example.translation ? { translation: String(entry.example.translation) } : {}) } } : {}),
+    // What the word is and the form it is in, once the dictionary has been tagged.
+    ...(Array.isArray(entry.tags) && entry.tags.length ? { tags: entry.tags.map(String) } : {}),
     }));
   const file = join("evals", "fixtures", `${name}.words.json`);
   writeFileSync(file, `${JSON.stringify(words, null, 1)}\n`);

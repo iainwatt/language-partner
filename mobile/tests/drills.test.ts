@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { itemBlock, lessonForCoach, lessonForWriter, lessonWithoutExamples, soundItems } from "../src/core/drills";
+import { itemBlock, lessonForCoach, lessonForWriter, lessonWithoutExamples, soundItems, usesWord, wordsForDrill } from "../src/core/drills";
 import { bundledGrammarTopics, grammarPracticeSchema } from "../src/core/grammar";
 import { spokenMessage } from "../src/core/speechText";
 import { chatInstruction, executeLlm, llmRequestSchema } from "../server/llm";
-import { drillPrompt } from "../server/prompts";
+import { drillPrompt, drillPrompts } from "../server/prompts";
 
 const topic = bundledGrammarTopics("ru-RU").find(({ id }) => id === "instrumental-uses")!;
 const friend = { use: "With: с + instrumental", sentence: "Я хожу в кино с (старый друг).", answer: "со старым другом", said: "Я хожу в кино со старым другом.", translation: "I go to the cinema with an old friend." };
@@ -87,4 +87,25 @@ test("the coach of a drill marks the answer and names the next item, which is sh
   const last = chatInstruction(request([turn("Start"), turn("x", "assistant"), turn("y")], { current: { ...pen, number: 3 } }) as any);
   assert.match(last, /There are no more items after it\..+null, as there are no more/);
   assert.match(last, /say in one line of English that the session is finished/);
+});
+
+test("the writer of a drill can be given the learner's saved nouns and adjectives to build items around", () => {
+  // Version 1 says what the words are for; the version in use is not given any yet.
+  assert.match(drillPrompts.v1("English", "Русский", 20), /"words", if it is there, lists words and phrases the learner has saved and wants to learn/);
+  assert.doesNotMatch(drillPrompts.v0("English", "Русский", 20), /"words"/);
+  const saved = [
+    { phrase: "местное население", meaning: "local population", tags: ["phrase", "noun", "adjective"] },
+    { phrase: "откровенно", meaning: "frankly", tags: ["adverb"] },
+    { phrase: "лагерь", meaning: "camp", tags: ["noun", "nominative"] },
+    { phrase: "я не знаю, что тебе сказать сегодня", meaning: "I don't know what to tell you today", tags: ["phrase", "noun"] },
+    { phrase: "строгий", meaning: "strict" },
+  ];
+  // Nouns and adjectives by their tags, and nothing as long as a sentence.
+  assert.deepEqual(wordsForDrill(saved), [{ phrase: "местное население", meaning: "local population" }, { phrase: "лагерь", meaning: "camp" }]);
+  // A list with no tags at all is taken as it is, and a long one is thinned evenly.
+  assert.equal(wordsForDrill(saved.map(({ tags: _tags, ...word }) => word)).length, 4);
+  assert.equal(wordsForDrill(Array.from({ length: 100 }, (_, index) => ({ phrase: `слово${index}`, meaning: "word" })), 40).length, 40);
+  // Which item was built around a saved word, whatever form it is in.
+  assert.equal(usesWord({ said: "Важно общаться с местным населением." }, saved), "местное население");
+  assert.equal(usesWord({ said: "Я иду домой." }, saved), undefined);
 });
