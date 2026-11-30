@@ -222,7 +222,10 @@ test("the Russian case topics are drills that say exactly what they practise", a
   assert.equal(cases.length, 20);
   for (const topic of cases) {
     // A short card: a few lines, never a page.
-    assert.ok(topic.reminder.split("\n").length <= 7, topic.id);
+    assert.ok(topic.reminder.split("\n").length <= 15, topic.id);
+    // The card is what the session opens with: the case's endings come first.
+    assert.ok(topic.reminder.startsWith("Case Endings"), topic.id);
+    assert.ok(topic.prompt.includes(topic.reminder), topic.id);
     // The exact thing drilled, a reference of at most five lines, several kinds of item each with an example, and the one mistake to correct.
     assert.ok(topic.point && topic.point.length <= 320, topic.id);
     assert.ok(topic.prompt.startsWith(`WHAT THIS SESSION DRILLS\n${topic.point}`), topic.id);

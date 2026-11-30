@@ -633,5 +633,8 @@ Motion: в магазин · на работу · через улицу.`,
 
 export const russianCaseTopics = topics.map(({ reference: _reference, drills: _drills, mistake: _mistake, ...topic }, index) => ({
   ...topic,
+  // The card the learner can open during a session is what the session opened
+  // with: the case's endings first, then its uses or points.
+  reminder: reminder(topics[index]),
   prompt: prompt(topics[index]),
 }));
