@@ -21,7 +21,7 @@ import { generate } from "../mobile/server/providers";
 import { chatSchemaFormat, videoQuestionsSchemaFormat } from "../mobile/server/schemas";
 import { judge } from "../mobile/evals/checks";
 import { russianCases } from "../mobile/evals/cases.ru";
-import { russianVideoCases } from "../mobile/evals/video.cases.ru";
+import { allVideoCases as russianVideoCases } from "../mobile/evals/video.cases.ru";
 
 const port = Number(process.env.PORT ?? 4477);
 const native = "English", target = "Русский";
