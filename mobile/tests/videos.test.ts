@@ -466,3 +466,35 @@ test("the partner is the coach for a video's questions, and says which one each 
   assert.equal(coachHints(coachQuestionsOf(chat)[0], ["она одевается сама каждое утро"]), "одевается сама — gets dressed herself\nкаждое утро — every morning\n+ уже");
   assert.equal(coachHints(coachQuestionsOf(chat)[1], ["одевается"]), "");
 });
+
+test("a video with many questions is taken a session at a time", async () => {
+  const { allCoachQuestionsOf, askedNumbers, coachQuestionsOf, makeVideoConversation, sessionOf, sessionsFor, withNextSession, withQuestionAsked } = await import("../src/core/videos");
+  // About fifteen to a session: two sessions above twenty questions, three above forty-five.
+  assert.deepEqual([15, 20, 21, 30, 45, 46, 60].map(sessionsFor), [1, 1, 2, 2, 2, 3, 3]);
+  const chatWith = (count: number) => ({ ...makeVideoConversation({ youtubeId: "pyqW-FJwKDE", title: "Sabrina", language: "ru-RU" } as any, "en-US"),
+    questions: Array.from({ length: count }, (_, index) => ({ phrase: "", meaning: "", question: `Вопрос ${index + 1}?`, translation: "", hints: [] })) }) as any;
+  // Twenty or fewer are one session: all of them.
+  assert.equal(coachQuestionsOf(chatWith(20)).length, 20);
+  assert.deepEqual(sessionOf(chatWith(20)), { session: 0, sessions: 1 });
+  // Twenty-six are two sessions of every other question, each running the length of the video.
+  let chat = chatWith(26);
+  assert.deepEqual(coachQuestionsOf(chat).map((item) => item.question).slice(0, 3), ["Вопрос 1?", "Вопрос 3?", "Вопрос 5?"]);
+  assert.equal(coachQuestionsOf(chat).length, 13);
+  // What is asked is counted within the session, by its own numbering.
+  chat = withQuestionAsked(chat, 2);
+  assert.deepEqual(askedNumbers(chat), [2]);
+  assert.equal(allCoachQuestionsOf(chat)[2].times, 1);
+  // Starting again moves on to the other half, with nothing asked; then round to the first.
+  chat = withNextSession(chat);
+  assert.deepEqual(sessionOf(chat), { session: 1, sessions: 2 });
+  assert.deepEqual(coachQuestionsOf(chat).map((item) => item.question).slice(0, 2), ["Вопрос 2?", "Вопрос 4?"]);
+  assert.deepEqual(askedNumbers(chat), []);
+  assert.equal(sessionOf(withNextSession(chat)).session, 0);
+  // Fifty are three sessions of every third question.
+  const three = chatWith(50);
+  assert.deepEqual(sessionOf(three).sessions, 3);
+  assert.deepEqual(coachQuestionsOf(three).map((item) => item.question).slice(0, 3), ["Вопрос 1?", "Вопрос 4?", "Вопрос 7?"]);
+  assert.deepEqual([0, 1, 2].map((session) => coachQuestionsOf({ ...three, session }).length), [17, 17, 16]);
+  // A discussion with one session stays on it when started again.
+  assert.equal(sessionOf(withNextSession(chatWith(12))).session, 0);
+});

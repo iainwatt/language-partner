@@ -304,8 +304,28 @@ export const transcriptWithHighlights = (lines: VideoLine[], phrases: string[]) 
 // writer, each with its hints. Questions kept from earlier ways of doing this
 // have no hints of their own and are passed over, to be written again.
 export type CoachQuestion = PreparedQuestion & { hints: { phrase: string; meaning: string }[] };
-export const coachQuestionsOf = (conversation: Conversation): CoachQuestion[] =>
+export const allCoachQuestionsOf = (conversation: Conversation): CoachQuestion[] =>
   (conversation.questions ?? []).filter((item): item is CoachQuestion => Array.isArray(item.hints));
+// About fifteen questions make a session. More than twenty are shared between
+// two sessions, and more than forty-five between three, by taking every other
+// question or every third: each session then still runs the length of the video.
+export const sessionsFor = (questions: number) => (questions > 45 ? 3 : questions > 20 ? 2 : 1);
+// Which session a discussion is on (from 0), and how many its questions make.
+export function sessionOf(conversation: Conversation) {
+  const sessions = sessionsFor(allCoachQuestionsOf(conversation).length);
+  return { session: (conversation.session ?? 0) % sessions, sessions };
+}
+// The questions of the session a discussion is on: what its coach is given.
+export function coachQuestionsOf(conversation: Conversation): CoachQuestion[] {
+  const { session, sessions } = sessionOf(conversation);
+  return allCoachQuestionsOf(conversation).filter((_, index) => index % sessions === session);
+}
+// Starting the discussion again moves it on to the next session's questions,
+// and round to the first after the last; nothing counts as asked.
+export function withNextSession(conversation: Conversation): Conversation {
+  const { session, sessions } = sessionOf(conversation);
+  return { ...conversation, session: (session + 1) % sessions, questions: conversation.questions?.map(({ times: _times, ...question }) => question) };
+}
 // The numbers, counting from 1, of the questions the coach has asked. Once
 // every one has been asked none is listed, and they are gone through again.
 export function askedNumbers(conversation: Conversation): number[] {
@@ -315,13 +335,14 @@ export function askedNumbers(conversation: Conversation): number[] {
 }
 // The discussion with one more asking of a question recorded, by its number.
 export function withQuestionAsked(conversation: Conversation, number: number): Conversation {
-  const asked = coachQuestionsOf(conversation)[number - 1];
+  const mine = coachQuestionsOf(conversation);
+  const asked = mine[number - 1];
   if (!asked) return conversation;
-  const again = askedNumbers(conversation).length === 0 && coachQuestionsOf(conversation).every((item) => (item.times ?? 0) > 0);
+  const again = askedNumbers(conversation).length === 0 && mine.every((item) => (item.times ?? 0) > 0);
   return {
     ...conversation,
     // Going round again starts the count afresh, so the list of those asked is right.
-    questions: conversation.questions?.map((item) => (item === asked ? { ...item, times: again ? 1 : (item.times ?? 0) + 1 } : again && Array.isArray(item.hints) ? { ...item, times: 0 } : item)),
+    questions: conversation.questions?.map((item) => (item === asked ? { ...item, times: again ? 1 : (item.times ?? 0) + 1 } : again && mine.includes(item as CoachQuestion) ? { ...item, times: 0 } : item)),
   };
 }
 // The hints under a question, one to a line as "word — meaning". A hint that
