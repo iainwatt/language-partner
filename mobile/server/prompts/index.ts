@@ -7,6 +7,7 @@ import { chatPromptV5 } from "./chat.v5";
 import { chatPromptV6 } from "./chat.v6";
 import { chatPromptV7 } from "./chat.v7";
 import { chatPromptV8 } from "./chat.v8";
+import { grammarPromptV0 } from "./grammar.v0";
 import { scriptPromptV1 } from "./script.v1";
 import { scriptPromptV2 } from "./script.v2";
 import { scriptPromptV3 } from "./script.v3";
@@ -61,6 +62,12 @@ export type ChatPromptVersion = keyof typeof chatPrompts;
 // and keeps optional reasons brief in the learner's native language.
 export const chatPromptVersion: ChatPromptVersion = "v8";
 export const chatPrompt = chatPrompts[chatPromptVersion];
+
+// The base prompt for a grammar lesson, in place of the chat prompt: it
+// corrects only what the lesson practises and keeps no note of what was meant.
+export const grammarPrompts = { v0: grammarPromptV0 };
+export const grammarPromptVersion: keyof typeof grammarPrompts = "v0";
+export const grammarPrompt = grammarPrompts[grammarPromptVersion];
 
 // The conversation script. First a summary in the learner's own language,
 // made in three steps (list the points, write the piece, check it) plus a

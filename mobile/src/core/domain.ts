@@ -92,6 +92,7 @@ const conversationGrammarSchema = z
     description: z.string().trim().min(1).max(2000),
     reminder: z.string().trim().min(1).max(2000).optional(),
     prompt: z.string().trim().min(1).max(10000),
+    point: z.string().trim().min(1).max(600).optional(),
     openingPrompt: z.string().trim().min(1).max(240).optional(),
     openingTranslation: z.string().trim().min(1).max(240).optional(),
   })

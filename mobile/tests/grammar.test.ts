@@ -96,7 +96,8 @@ test("Russian has the complete language-specific grammar curriculum", () => {
   // Each has an id of its own, and they come in the order given.
   assert.equal(new Set(topics.map(({ id }) => id)).size, topics.length);
   assert.deepEqual(topics.map(({ order }) => order), [...topics.map(({ order }) => order)].sort((a, b) => a - b));
-  for (const topic of topics) {
+  // The older topics are conversation lessons with these sections; the case topics are drills.
+  for (const topic of topics.filter(({ point }) => !point)) {
     assert.ok(topic.reminder.length > 0);
     assert.ok(topic.reminder.length <= 2000);
     assert.match(topic.prompt, /LESSON GOAL AND SCOPE/);
@@ -212,30 +213,57 @@ test("translations default to on only across writing systems, and the learner's 
   assert.doesNotMatch(await instruction({ ...chosen, target: "es-ES" }), /TRANSLATIONS OFF/);
 });
 
-test("the Russian case topics explain in English, keep to the pattern, and cover what was asked for", () => {
+test("the Russian case topics are drills that say exactly what they practise", async () => {
+  const { chatInstruction, llmRequestSchema } = await import("../server/llm");
+  const { grammarPracticeSchema } = await import("../src/core/grammar");
   const topics = bundledGrammarTopics("ru-RU");
   const cases = topics.filter(({ id }) => /^(dative|genitive|prepositional|accusative)-/.test(id));
   assert.equal(cases.length, 19);
   for (const topic of cases) {
     // A short card: a few lines, never a page.
     assert.ok(topic.reminder.split("\n").length <= 7, topic.id);
-    assert.ok(topic.reminder.length <= 420, topic.id);
-    // The reference is brief, in English, with two exercises in the bilingual format.
-    const reference = topic.prompt.split("FIRST ASSISTANT TURN — COMPACT REFERENCE")[1].split("INITIAL EXERCISE EXAMPLES")[0];
+    // The exact thing drilled, a reference of at most five lines, several kinds of item each with an example, and the one mistake to correct.
+    assert.ok(topic.point && topic.point.length <= 320, topic.id);
+    assert.ok(topic.prompt.startsWith(`WHAT THIS SESSION DRILLS\n${topic.point}`), topic.id);
+    const reference = topic.prompt.split("REFERENCE FOR THE FIRST TURN")[1].split("DRILLS, EASIEST FIRST")[0];
     assert.ok(reference.split("\n").filter((line) => line.startsWith("• ")).length <= 5, topic.id);
-    assert.match(reference, /Write all headings, labels and rule explanations in English/);
-    assert.equal(topic.prompt.match(/^Exercise:$/gm)?.length, 2, topic.id);
-    assert.ok(topic.prompt.length <= 4500, topic.id);
+    const items = topic.prompt.match(/^Item: .+\nAnswer: .+$/gm) ?? [];
+    assert.ok(items.length >= 4 && items.length <= 5, topic.id);
+    // An item is something to answer aloud, never a sentence with a gap.
+    assert.doesNotMatch(topic.prompt, /_{2,}|\.\.\.|…/, topic.id);
+    assert.match(topic.prompt, /THE ONLY MISTAKE TO CORRECT\n.+/, topic.id);
+    assert.ok(topic.prompt.length <= 2000, topic.id);
   }
   const prompt = (id: string) => topics.find((topic) => topic.id === id)!.prompt;
   // The verbs of motion topics hold what the ticket listed for each case.
-  assert.match(prompt("dative-motion"), /к\/ко \+ dative.+under|к\/ко \+ dative/s);
   for (const part of ["к врачу", "к дому", "подойти к окну", "прийти в офис"]) assert.ok(prompt("dative-motion").includes(part), part);
   for (const part of ["до парка", "из магазина", "с работы", "с концерта", "от врача", "выйти из дома", "отойти от стола", "уехать из города"]) assert.ok(prompt("genitive-motion").includes(part), part);
   for (const part of ["в магазин", "в Лондон", "на работу", "на концерт", "на вокзал", "через улицу", "прийти в офис", "войти в комнату"]) assert.ok(prompt("accusative-motion").includes(part), part);
-  // The situations topics leave verbs of motion to those.
-  for (const id of ["dative-uses", "genitive-uses", "accusative-uses"]) assert.match(prompt(id), /apart from verbs of motion/);
+  assert.match(topics.find((topic) => topic.id === "genitive-motion")!.point!, /choosing из, с, от or до after a verb of motion, then putting the noun, and its adjective, into the genitive singular or plural/);
   // Endings that are the same for every gender are picked out on the card.
   assert.deepEqual(accentedText("новым друзьям · маленьким детям", "dative-plural"), ["ым", "ьям", "им", "ям"]);
   assert.deepEqual(accentedText("в больших городах", "prepositional-plural"), ["их", "ах"]);
+
+  // How a drill is run: on the lesson's own base prompt, one item a turn, with help in the learner's language.
+  const settings = { native: "en-US", target: "ru-RU", provider: "openai", model: "gpt-5.4-mini", mode: "api", autoSpeak: false } as const;
+  const lesson = (extra: object = {}, topic = cases[0]) => chatInstruction(llmRequestSchema.parse({ action: "generate", settings: { ...settings, ...extra }, messages: [{ id: "a", role: "user", text: "Start", final: true, createdAt: "" }], grammar: grammarPracticeSchema.parse(topic) }) as any);
+  const drill = lesson();
+  assert.match(drill, /^You are a warm language coach running a focused grammar practice session/);
+  assert.match(drill, /CORRECTIONS: Correct only the exact thing this session is practising, and nothing else\. Correct it only when there is no doubt the learner got it wrong/);
+  // No note of what the learner meant, and no whole-sentence rewrite.
+  assert.doesNotMatch(drill, /NOTE:|Set "meant"|"natural"/);
+  assert.match(drill, /This is a grammar drill\. It drills one thing, given in the lesson data as "point"/);
+  assert.match(drill, /never a sentence with a gap to fill.+No small talk, and no questions about the learner's own life/s);
+  assert.match(drill, /TALLY: After every ten items/);
+  assert.match(drill, /Exercise:\n<the item in Русский>\n<its translation in English>\nHint: <a short hint in English/);
+  assert.match(drill, /HELP: Give plenty of help in English/);
+  // Help in the learner's language can be turned off.
+  const bare = lesson({ translateReplies: { "ru-RU": false } });
+  assert.match(bare, /NO HELP: The learner has turned help in English off/);
+  assert.doesNotMatch(bare, /HELP: Give plenty|<its translation in English>|Hint: </);
+  // The older lessons keep their own way of running, on the same base prompt.
+  const older = lesson({}, topics[0]);
+  assert.match(older, /Correct only the exact thing this session is practising/);
+  assert.match(older, /This is a focused grammar lesson/);
+  assert.doesNotMatch(older, /This is a grammar drill|NOTE:/);
 });

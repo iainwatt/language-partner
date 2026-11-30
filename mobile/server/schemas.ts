@@ -266,3 +266,14 @@ export const wordTagsSchemaFormat = (tags: readonly string[]): JsonSchemaFormat 
     additionalProperties: false,
   },
 });
+
+// A reply in a grammar lesson: the chat reply without the whole-sentence
+// rewrite and without the note of what the learner meant.
+export const grammarChatSchemaFormat: JsonSchemaFormat = {
+  name: "grammar_reply",
+  schema: {
+    ...chatSchemaFormat.schema,
+    properties: Object.fromEntries(Object.entries((chatSchemaFormat.schema as { properties: Record<string, unknown> }).properties).filter(([name]) => name !== "natural" && name !== "meant")),
+    required: (chatSchemaFormat.schema as { required: string[] }).required.filter((name) => name !== "natural" && name !== "meant"),
+  },
+};

@@ -18,6 +18,8 @@ export const grammarTopicSchema = z.object({
   description: z.string().trim().min(1).max(2000),
   reminder: z.string().trim().min(1).max(2000),
   prompt: z.string().trim().min(1).max(10000),
+  // For a lesson run as a drill: the exact thing it drills, in a sentence.
+  point: z.string().trim().min(1).max(600).optional(),
   openingPrompt: z.string().trim().min(1).max(240).optional(),
   openingTranslation: z.string().trim().min(1).max(240).optional(),
   sources: z.array(z.string().url()).max(8).optional(),
@@ -31,6 +33,7 @@ export const grammarPracticeSchema = grammarTopicSchema.pick({
   description: true,
   reminder: true,
   prompt: true,
+  point: true,
   openingPrompt: true,
   openingTranslation: true,
 });

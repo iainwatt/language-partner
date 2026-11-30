@@ -18,10 +18,10 @@ import { bundledGrammarTopics, grammarPracticeSchema } from "../mobile/src/core/
 import { spokenMessage } from "../mobile/src/core/speechText";
 import { coachHints, readHint, transcriptWithHighlights, videoSchema, type CoachQuestion } from "../mobile/src/core/videos";
 import { chatInstruction, llmRequestSchema, parseKeys } from "../mobile/server/llm";
-import { chatPrompts, chatPromptVersion, stepPrompts, stepPromptVersion, tagsPrompts, tagsPromptVersion } from "../mobile/server/prompts";
+import { chatPrompts, chatPromptVersion, grammarPrompts, grammarPromptVersion, stepPrompts, stepPromptVersion, tagsPrompts, tagsPromptVersion } from "../mobile/server/prompts";
 import { allTags, knownTags, wordTypes } from "../mobile/src/core/tags";
 import { generate } from "../mobile/server/providers";
-import { chatSchemaFormat, videoQuestionsSchemaFormat, wordTagsSchemaFormat } from "../mobile/server/schemas";
+import { chatSchemaFormat, grammarChatSchemaFormat, videoQuestionsSchemaFormat, wordTagsSchemaFormat } from "../mobile/server/schemas";
 import { judge } from "../mobile/evals/checks";
 import { russianCases } from "../mobile/evals/cases.ru";
 import { allVideoCases as russianVideoCases } from "../mobile/evals/video.cases.ru";
@@ -91,13 +91,14 @@ const families = {
     ]),
     text: (version: Version) => tagsPrompts[version as keyof typeof tagsPrompts](native, target),
   },
-  // A grammar lesson is the chat prompt with a topic's lesson added to it.
-  // What is compared and changed here is the lesson, so the wording shown is
-  // the chosen topic's; the version is the chat prompt it is run with.
+  // A grammar lesson is the lesson base prompt with a topic's own lesson
+  // added to it. What is compared and changed here is the topic's lesson, so
+  // the wording shown is the chosen topic's; the version is the base prompt
+  // it is run with. "Everything the model is given" shows both together.
   grammar: {
     name: "Grammar lesson",
-    versions: Object.keys(chatPrompts).filter((version) => number(version) >= 7),
-    current: chatPromptVersion as string,
+    versions: Object.keys(grammarPrompts),
+    current: grammarPromptVersion as string,
     wordingFollowsInput: true,
     inputs: grammarTopics.map((topic) => ({ id: topic.id, name: topic.title, about: `${topic.description} Shows the lesson's opening; type what the learner says to see the next turn as well.` })),
     text: (_version: Version, input = "") => (grammarTopics.find((topic) => topic.id === input) ?? grammarTopics[0]).prompt,
@@ -233,25 +234,26 @@ async function runTags(prompt: string, input: string) {
 // learner's reply is given, the turn after. Each reply is shown with what
 // would be read aloud of it, since a lesson's reference is not to be read.
 const startLesson = "Start our conversation with the curriculum’s opening prompt. I have already studied this grammar and want to practise it.";
-function grammarRequest(version: Version, lesson: string, input: string, turns: { role: "user" | "assistant"; text: string }[]) {
+function grammarRequest(version: Version, lesson: string, input: string, turns: { role: "user" | "assistant"; text: string }[], help = true) {
   const topic = grammarTopics.find((item) => item.id === input);
   if (!topic) throw new Error("Choose a grammar topic.");
   const request = llmRequestSchema.parse({
     action: "generate", askSpeaker: false,
-    settings: { ...managedPartner, mode: "api", native: "en-US", target: "ru-RU", autoSpeak: false, speaker: "male" },
+    // Help in the learner's own language is the app's "translations" switch.
+    settings: { ...managedPartner, mode: "api", native: "en-US", target: "ru-RU", autoSpeak: false, speaker: "male", translateReplies: { "ru-RU": help } },
     messages: turns.map((message, index) => ({ ...message, id: `m${index}`, final: true, createdAt: "2026-01-01T00:00:00.000Z" })),
     grammar: grammarPracticeSchema.parse({ ...topic, prompt: lesson }),
   });
   if (request.action !== "generate") throw new Error("Expected a chat request");
-  const options = { effort: "low" as const, format: chatSchemaFormat };
-  const instruction = chatInstruction(request, chatPrompts[version as keyof typeof chatPrompts]);
+  const options = { effort: "low" as const, format: grammarChatSchemaFormat };
+  const instruction = chatInstruction(request, grammarPrompts[version as keyof typeof grammarPrompts]);
   const sent: Sent = { model: request.settings.model, effort: options.effort, format: options.format.name, instruction, messages: request.messages.map(({ role, text }) => ({ role, text })) };
   return { request, options, instruction, sent };
 }
-async function runGrammar(version: Version, lesson: string, input: string, learner: string) {
+async function runGrammar(version: Version, lesson: string, input: string, learner: string, help = true) {
   const lessonChat = { target: "ru-RU", native: "en-US", grammar: {} };
   const ask = async (turns: { role: "user" | "assistant"; text: string }[]) => {
-    const { request, options, instruction, sent } = grammarRequest(version, lesson, input, turns);
+    const { request, options, instruction, sent } = grammarRequest(version, lesson, input, turns, help);
     const raw = await generate(request.settings, request.messages, instruction, keys(), fetch, undefined, options);
     return { reply: parseChatReply(raw), raw, sent };
   };
@@ -302,7 +304,7 @@ createServer(async (request, response) => {
       const family = families[body.family as Family];
       if (!family || !family.versions.includes(body.version)) return send(response, 404, { error: "No such prompt." });
       const prompt = typeof body.prompt === "string" && body.prompt.trim() ? body.prompt : family.text(body.version, String(body.input ?? ""));
-      if (body.family === "grammar") return send(response, 200, grammarRequest(body.version, prompt, String(body.input ?? ""), [{ role: "user", text: startLesson }]).sent);
+      if (body.family === "grammar") return send(response, 200, grammarRequest(body.version, prompt, String(body.input ?? ""), [{ role: "user", text: startLesson }], body.custom?.help !== false).sent);
       return send(response, 200, body.family === "chat" ? chatRequest(body.version, prompt, String(body.input ?? ""), body.custom ?? {}).sent : body.family === "tags" ? tagsRequest(prompt, String(body.input ?? "")).sent : questionsRequest(prompt, String(body.input ?? "")).sent);
     }
     if (request.method === "POST" && url.pathname === "/api/run") {
@@ -311,7 +313,7 @@ createServer(async (request, response) => {
       if (!family || !family.versions.includes(body.version)) return send(response, 404, { error: "No such prompt." });
       const prompt = typeof body.prompt === "string" && body.prompt.trim() ? body.prompt : family.text(body.version, String(body.input ?? ""));
       const started = Date.now();
-      const result = body.family === "grammar" ? await runGrammar(body.version, prompt, String(body.input ?? ""), String(body.custom?.turn ?? "")) : body.family === "chat" ? await runChat(body.version, prompt, String(body.input ?? ""), body.custom ?? {}) : body.family === "tags" ? await runTags(prompt, String(body.input ?? "")) : await runQuestions(prompt, String(body.input ?? ""));
+      const result = body.family === "grammar" ? await runGrammar(body.version, prompt, String(body.input ?? ""), String(body.custom?.turn ?? ""), body.custom?.help !== false) : body.family === "chat" ? await runChat(body.version, prompt, String(body.input ?? ""), body.custom ?? {}) : body.family === "tags" ? await runTags(prompt, String(body.input ?? "")) : await runQuestions(prompt, String(body.input ?? ""));
       return send(response, 200, { ...result, seconds: Math.round((Date.now() - started) / 100) / 10 });
     }
     send(response, 404, { error: "Not found." });

@@ -18,6 +18,7 @@
   button.primary { background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:600; }
   button:disabled { opacity:.5; cursor:default; }
   .grow { flex:1 1 220px; }
+  .check { display:flex; align-items:center; gap:6px; color:var(--ink); font-size:14px; min-height:38px; }
   .about { flex-basis:100%; color:var(--muted); font-size:13px; margin:0; }
   main { display:grid; grid-template-columns:1fr 1fr; gap:0; }
   @media (max-width: 760px) { main { grid-template-columns:1fr; } }
@@ -64,6 +65,7 @@
   <label class="grow">Run it on<select id="input"></select></label>
   <label class="grow custom">Partner said before (optional)<input type="text" id="before" placeholder="Сколько лет твоему сыну?"></label>
   <label class="grow custom">Learner says<input type="text" id="turn" placeholder="мой сын его один год"></label>
+  <label class="help"><span>&nbsp;</span><span class="check"><input type="checkbox" id="help" checked> Help in English</span></label>
   <label><span>&nbsp;</span><button id="differences">Show differences in wording</button></label>
   <label><span>&nbsp;</span><button class="primary" id="both">Run both</button></label>
   <p class="about" id="about"></p>
@@ -123,7 +125,7 @@ async function load(index, version) {
 
 // Everything a run on this side would send: the model, the whole system
 // instruction (the prompt and the context added after it) and the messages.
-const body = (index) => ({ family: family().id, version: sides[index].version, prompt: sides[index].text, input: $("#input").value, custom: { before: $("#before").value, turn: $("#turn").value } });
+const body = (index) => ({ family: family().id, version: sides[index].version, prompt: sides[index].text, input: $("#input").value, custom: { before: $("#before").value, turn: $("#turn").value, help: $("#help").checked } });
 const size = (text) => `${text.length.toLocaleString()} characters`;
 function drawSent(index, sent) {
   $(`section[data-side="${index}"] .sentbody`).innerHTML = `
@@ -238,6 +240,7 @@ function inputs() {
   document.querySelectorAll(".custom").forEach((item) => { item.style.display = custom ? "" : "none"; });
   // A grammar lesson can be carried one turn on, with what the learner answers.
   $("#turn").closest("label").style.display = custom || family().id === "grammar" ? "" : "none";
+  $(".help").style.display = family().id === "grammar" ? "" : "none";
   $("#turn").placeholder = family().id === "grammar" ? "Optional: the learner's answer to the first exercise" : "мой сын его один год";
   $("#about").textContent = family().inputs.find((item) => item.id === $("#input").value)?.about ?? "";
   given(0); given(1);
@@ -261,6 +264,7 @@ async function chooseFamily() {
     if (family().wordingFollowsInput) { load(0, sides[0].version); load(1, sides[1].version); }
   });
   ["#before", "#turn"].forEach((id) => $(id).addEventListener("input", () => { given(0); given(1); }));
+  $("#help").addEventListener("change", () => { given(0); given(1); });
   $("#both").addEventListener("click", () => { run(0); run(1); });
   $("#differences").addEventListener("click", (event) => {
     showDiff = !showDiff;
