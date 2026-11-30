@@ -233,14 +233,12 @@ test("the Russian case topics are drills that say exactly what they practise", a
     const parts = reference.split("\n\n").map((part) => part.split("\n"));
     // A session on the endings has them as its reference. Any other opens with the case's
     // endings, a line each for m/n, f, pl and the pronouns, then a line of space and its own points.
-    if (/-(singular|plural)$/.test(topic.id)) {
-      assert.equal(parts.length, 1, topic.id);
-      assert.equal(parts[0][0], "Case Endings", topic.id);
-      assert.ok(parts[0].length <= 6, topic.id);
-    } else {
+    {
+      // Every session of a case opens with the same table of its endings.
       assert.equal(parts.length, 2, topic.id);
-      assert.deepEqual(parts[0].map((line) => line.split(":")[0]), ["Case Endings (noun, adjective)", "m/n", "f", "pl", "pro"], topic.id);
-      assert.equal(parts[1][0], /-motion$/.test(topic.id) ? "With Verbs of Motion" : "Use Cases", topic.id);
+      assert.deepEqual(parts[0].map((line) => line.split(":")[0]), ["Case Endings (noun, adjective)", "m/n", "f", "pl", "pron"], topic.id);
+      assert.equal(parts[0].join("\n"), cases.find((other) => other.id.split("-")[0] === topic.id.split("-")[0])!.reminder.split("\n\n")[0], topic.id);
+      assert.equal(parts[1][0], /-motion$/.test(topic.id) ? "With Verbs of Motion" : /-(singular|plural)$/.test(topic.id) ? "Notes" : "Use Cases", topic.id);
       assert.ok(parts[1].length <= 8, topic.id);
       // A session on a case's uses lists every use with one short example and its meaning.
       if (/-uses$/.test(topic.id)) for (const line of parts[1].slice(1)) assert.match(line, /[а-яё] \([A-Za-z' ,]+\)$/, line);

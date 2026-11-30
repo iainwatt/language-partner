@@ -32,14 +32,14 @@ type CaseTopic = {
 // on the endings themselves has them as its reference already; the others
 // (uses, motion, mixed practice) open with these.
 const endings: Record<string, string[]> = {
-  instrumental: ["m/n: -ом/-ем, -ым/-им", "f: -ой/-ей, -ой/-ей", "pl: -ами/-ями, -ыми/-ими", "pro: (с/со) мной, тобой, ним/ней, нами, вами, ними"],
-  dative: ["m/n: -у/-ю, -ому/-ему", "f: -е, -ой/-ей", "pl: -ам/-ям, -ым/-им", "pro: мне, тебе, ему/ей, нам, вам, им"],
-  genitive: ["m/n: -а/-я, -ого/-его", "f: -ы/-и, -ой/-ей", "pl: -ов/-ев, -ей or none, -ых/-их", "pro: меня, тебя, его/её, нас, вас, их"],
-  prepositional: ["m/n: -е, -ом/-ем", "f: -е (-ия → -ии), -ой/-ей", "pl: -ах/-ях, -ых/-их", "pro: (обо) мне, тебе, нём/ней, нас, вас, них"],
-  accusative: ["m/n: unchanged; animate m -а/-я, -ого/-его", "f: -у/-ю, -ую/-юю", "pl: unchanged; animate as genitive", "pro: меня, тебя, его/её, нас, вас, их"],
+  instrumental: ["m/n: -ом/-ем, -ым/-им", "f: -ой/-ей, -ой/-ей", "pl: -ами/-ями, -ыми/-ими", "pron: (с/со) мной, тобой, ним/ней, нами, вами, ними"],
+  dative: ["m/n: -у/-ю, -ому/-ему", "f: -е, -ой/-ей", "pl: -ам/-ям, -ым/-им", "pron: мне, тебе, ему/ей, нам, вам, им"],
+  genitive: ["m/n: -а/-я, -ого/-его", "f: -ы/-и, -ой/-ей", "pl: -ов/-ев, -ей or none, -ых/-их", "pron: меня, тебя, его/её, нас, вас, их"],
+  prepositional: ["m/n: -е, -ом/-ем", "f: -е (-ия → -ии), -ой/-ей", "pl: -ах/-ях, -ых/-их", "pron: (обо) мне, тебе, нём/ней, нас, вас, них"],
+  accusative: ["m/n: unchanged; animate m -а/-я, -ого/-его", "f: -у/-ю, -ую/-юю", "pl: unchanged; animate as genitive", "pron: меня, тебя, его/её, нас, вас, их"],
 };
 export function endingsFor(id: string): string[] | undefined {
-  return /-(singular|plural)$/.test(id) ? undefined : endings[id.split("-")[0]];
+  return endings[id.split("-")[0]];
 }
 
 // The opening of a session, laid out as the learner sees it: the endings, a
@@ -47,7 +47,9 @@ export function endingsFor(id: string): string[] | undefined {
 function reminder(topic: CaseTopic): string {
   const forms = endingsFor(topic.id);
   if (!forms) return ["Case Endings", ...topic.reference].join("\n");
-  const heading = /-motion$/.test(topic.id) ? "With Verbs of Motion" : "Use Cases";
+  // Every session of a case opens with the same table; one on the singular or
+  // plural forms follows it with the finer points of those forms.
+  const heading = /-motion$/.test(topic.id) ? "With Verbs of Motion" : /-(singular|plural)$/.test(topic.id) ? "Notes" : "Use Cases";
   return ["Case Endings (noun, adjective)", ...forms, "", heading, ...topic.reference].join("\n");
 }
 
