@@ -114,7 +114,8 @@ const families = {
     // (version 1 on; version 0 is not told what they are for).
     inputs: grammarTopics.filter((topic) => topic.point).flatMap((topic) => [
       { id: topic.id, name: topic.title, about: `${topic.description} Writes the ${drillBatch} items a session of this drill opens with.` },
-      ...wordLists().map((list) => {
+      // Only lists that have been tagged: an untagged one cannot be chosen from by case.
+      ...wordLists().filter((list) => list.words.some((word) => word.tags?.length)).map((list) => {
         const words = wordsForDrill(list.words, topic.id);
         const inCase = list.words.some((word) => word.tags?.includes(topic.id.split("-")[0]));
         return { id: `${topic.id}|${list.id}`, name: `${topic.title} — with ${words.length} saved words from "${list.id}"`, about: `${topic.description} The writer is also given ${inCase ? `every word and phrase in "${list.id}" tagged ${topic.id.split("-")[0]}: ${words.length}` : `${words.length} of the words in "${list.id}", none of which is tagged ${topic.id.split("-")[0]}`}.` };
