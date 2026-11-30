@@ -115,8 +115,9 @@ const families = {
     inputs: grammarTopics.filter((topic) => topic.point).flatMap((topic) => [
       { id: topic.id, name: topic.title, about: `${topic.description} Writes the ${drillBatch} items a session of this drill opens with.` },
       ...wordLists().map((list) => {
-        const words = wordsForDrill(list.words);
-        return { id: `${topic.id}|${list.id}`, name: `${topic.title} — with ${words.length} saved words from "${list.id}"`, about: `${topic.description} The writer is also given ${words.length} of the words in "${list.id}"${list.words.some((word) => word.tags?.length) ? ": its nouns and adjectives, by their tags" : ", which has no tags, so they are not only nouns and adjectives. Export it again once the dictionary is tagged"}.` };
+        const words = wordsForDrill(list.words, topic.id);
+        const inCase = list.words.some((word) => word.tags?.includes(topic.id.split("-")[0]));
+        return { id: `${topic.id}|${list.id}`, name: `${topic.title} — with ${words.length} saved words from "${list.id}"`, about: `${topic.description} The writer is also given ${inCase ? `every word and phrase in "${list.id}" tagged ${topic.id.split("-")[0]}: ${words.length}` : `${words.length} of the words in "${list.id}", none of which is tagged ${topic.id.split("-")[0]}`}.` };
       }),
     ]),
     text: (version: Version) => drillPrompts[version as keyof typeof drillPrompts](native, target, drillBatch),
@@ -216,7 +217,7 @@ function drillRequest(prompt: string, input: string) {
   const [topicId, listId] = input.split("|");
   const topic = grammarTopics.find((item) => item.id === topicId && item.point);
   if (!topic) throw new Error("Choose a drill.");
-  const words = listId ? wordsForDrill(wordLists().find((list) => list.id === listId)?.words ?? []) : [];
+  const words = listId ? wordsForDrill(wordLists().find((list) => list.id === listId)?.words ?? [], topic.id) : [];
   const model = managedModel("drillItems");
   const settings = { ...managedPartner, ...model, mode: "api" as const, native: "en-US", target: "ru-RU", autoSpeak: false };
   const messages = [{ role: "user" as const, text: JSON.stringify({ lesson: lessonForWriter(topic.prompt), ...(words.length ? { words } : {}) }) }];

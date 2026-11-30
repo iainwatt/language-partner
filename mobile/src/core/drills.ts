@@ -86,15 +86,22 @@ export function itemStart(text: string): number {
   return at < 0 ? 0 : at + 2;
 }
 
-// The saved words a drill's writer is given to build items around: nouns and
-// adjectives, by their tags, taken evenly through the dictionary. A list with
-// no tags at all (one exported before tagging) is taken as it is.
-export function wordsForDrill(entries: { phrase: string; meaning: string; tags?: string[] }[], limit = 40): { phrase: string; meaning: string }[] {
+// The saved words a drill's writer is given to build items around. For a
+// session on a case they are all the words and phrases tagged as being in that
+// case: the learner has met the case in them already. When nothing is tagged
+// with the case they are nouns and adjectives, by their tags, taken evenly
+// through the dictionary; a list with no tags at all (one exported before
+// tagging) is taken as it is.
+const caseTags = ["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"];
+export function wordsForDrill(entries: { phrase: string; meaning: string; tags?: string[] }[], topicId = "", limit = 40): { phrase: string; meaning: string }[] {
+  const plain = (entry: { phrase: string; meaning: string }) => ({ phrase: entry.phrase.trim(), meaning: entry.meaning.trim() });
+  const inCase = entries.filter((entry) => caseTags.includes(topicId.split("-")[0]) && entry.tags?.includes(topicId.split("-")[0]));
+  if (inCase.length) return inCase.slice(0, 100).map(plain);
   const tagged = entries.some((entry) => entry.tags?.length);
   const fit = entries.filter((entry) => entry.phrase.trim().split(/\s+/).length <= 4 && (!tagged || entry.tags?.some((tag) => tag === "noun" || tag === "adjective")));
   return fit
     .filter((_, index) => fit.length <= limit || Math.floor((index * limit) / fit.length) !== Math.floor(((index - 1) * limit) / fit.length))
-    .map((entry) => ({ phrase: entry.phrase.trim(), meaning: entry.meaning.trim() }));
+    .map(plain);
 }
 // Whether an item uses one of those words, in any form: a rough match on the
 // start of each of its longer words. For looking over a writer's work only.

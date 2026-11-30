@@ -104,9 +104,14 @@ test("the writer of a drill can be given the learner's saved nouns and adjective
   ];
   // Nouns and adjectives by their tags, and nothing as long as a sentence.
   assert.deepEqual(wordsForDrill(saved), [{ phrase: "местное население", meaning: "local population" }, { phrase: "лагерь", meaning: "camp" }]);
+  // For a session on a case: every word and phrase tagged as being in that case, whatever its length or kind.
+  const met = [...saved, { phrase: "чувствуете себя более влиятельным человеком", meaning: "you feel like a more influential person", tags: ["phrase", "adjective", "instrumental"] }, { phrase: "за рубежом", meaning: "abroad", tags: ["phrase", "instrumental"] }];
+  assert.deepEqual(wordsForDrill(met, "instrumental-uses").map((word) => word.phrase), ["чувствуете себя более влиятельным человеком", "за рубежом"]);
+  // A case nothing is tagged with falls back to the nouns and adjectives.
+  assert.equal(wordsForDrill(met, "dative-uses").length, 2);
   // A list with no tags at all is taken as it is, and a long one is thinned evenly.
   assert.equal(wordsForDrill(saved.map(({ tags: _tags, ...word }) => word)).length, 4);
-  assert.equal(wordsForDrill(Array.from({ length: 100 }, (_, index) => ({ phrase: `слово${index}`, meaning: "word" })), 40).length, 40);
+  assert.equal(wordsForDrill(Array.from({ length: 100 }, (_, index) => ({ phrase: `слово${index}`, meaning: "word" })), "", 40).length, 40);
   // Which item was built around a saved word, whatever form it is in.
   assert.equal(usesWord({ said: "Важно общаться с местным населением." }, saved), "местное население");
   assert.equal(usesWord({ said: "Я иду домой." }, saved), undefined);
