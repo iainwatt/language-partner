@@ -43,6 +43,8 @@
   .q { font:17px/1.5 Georgia, serif; }
   .tr { color:var(--muted); }
   .hint b { font-weight:700; } .hint.suggested b { font-weight:400; color:var(--accent); }
+  .lesson { font-size:16px; }
+  .spoken { white-space:pre-wrap; background:var(--pale); border-radius:10px; padding:8px 12px; }
   table { width:100%; border-collapse:collapse; margin-top:6px; }
   th { text-align:left; font-size:12px; color:var(--muted); font-weight:600; padding:4px 8px 4px 0; border-bottom:1px solid var(--line); }
   td { vertical-align:top; padding:8px 8px 8px 0; border-bottom:1px solid var(--line); }
@@ -114,7 +116,7 @@ function pane(index) {
 async function load(index, version) {
   const side = sides[index];
   side.version = version;
-  side.original = side.text = (await api(`/api/prompt?family=${family().id}&version=${version}`)).text;
+  side.original = side.text = (await api(`/api/prompt?family=${family().id}&version=${version}&input=${encodeURIComponent($("#input").value)}`)).text;
   pane(index);
   drawDiff();
 }
@@ -180,7 +182,15 @@ function show(index, result) {
       <h3>What the learner meant</h3><div class="tr">${escape(result.meant) || "none"}</div>
       ${result.checks.length ? `<h3>Checks for this case</h3><div class="chips">${result.checks.map((check) => `<span class="chip ${check.passed ? "pass" : "fail"}">${check.passed ? "✓" : "✗"} ${escape(check.name)}</span>`).join("")}</div>` : ""}
       <details><summary>Exactly what the model returned</summary><pre>${escape(result.raw)}</pre></details>`;
-  else if (result.kind === "tags") {
+  else if (result.kind === "grammar") {
+    const turn = (heading, item) => `
+      <h3>${heading}</h3><div class="reply lesson">${escape(item.text)}</div>
+      <h3>Read aloud</h3>${item.spoken ? `<div class="spoken">${escape(item.spoken)}</div>` : "<div class='tr'>nothing</div>"}
+      ${item.corrections.length ? `<h3>Corrections shown</h3><ul>${item.corrections.map((line) => `<li>${escape(line)}</li>`).join("")}</ul>` : ""}`;
+    out.innerHTML = `${turn("The lesson opens", result.opening)}
+      ${result.next ? `<h3>Learner</h3><div class="learner">${escape(result.learner)}</div>${turn("The next turn", result.next)}` : "<div class='tr' style='margin-top:14px'>Type the learner's answer at the top and run again to see the next turn.</div>"}
+      <details><summary>Exactly what the model returned</summary><pre>${escape(result.raw)}</pre></details>`;
+  } else if (result.kind === "tags") {
     const count = (pick) => result.words.filter(pick).length;
     out.innerHTML = `
       <h3>${result.words.length} words · ${count((word) => word.types?.length)} given a kind of word · ${count((word) => word.forms?.length)} given a form · ${count((word) => word.types && !word.types.length && !word.forms.length)} with nothing certain · ${count((word) => !word.types)} left out of the answer</h3>
@@ -226,6 +236,9 @@ async function run(index) {
 function inputs() {
   const custom = family().id === "chat" && $("#input").value === "custom";
   document.querySelectorAll(".custom").forEach((item) => { item.style.display = custom ? "" : "none"; });
+  // A grammar lesson can be carried one turn on, with what the learner answers.
+  $("#turn").closest("label").style.display = custom || family().id === "grammar" ? "" : "none";
+  $("#turn").placeholder = family().id === "grammar" ? "Optional: the learner's answer to the first exercise" : "мой сын его один год";
   $("#about").textContent = family().inputs.find((item) => item.id === $("#input").value)?.about ?? "";
   given(0); given(1);
 }
@@ -242,7 +255,11 @@ async function chooseFamily() {
   families = await api("/api/families");
   $("#family").innerHTML = families.map((item) => `<option value="${item.id}">${escape(item.name)}</option>`).join("");
   $("#family").addEventListener("change", chooseFamily);
-  $("#input").addEventListener("change", inputs);
+  $("#input").addEventListener("change", () => {
+    inputs();
+    // Where the wording is the input's own (a grammar topic's lesson), it is loaded afresh.
+    if (family().wordingFollowsInput) { load(0, sides[0].version); load(1, sides[1].version); }
+  });
   ["#before", "#turn"].forEach((id) => $(id).addEventListener("input", () => { given(0); given(1); }));
   $("#both").addEventListener("click", () => { run(0); run(1); });
   $("#differences").addEventListener("click", (event) => {
