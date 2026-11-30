@@ -506,7 +506,8 @@ function LanguagePartner() {
     );
     // Quietly check a new phrase is what a native speaker would say. A better
     // version waits on its card; a failed check is simply no suggestion.
-    if (!repeated && input.target === conversation.target)
+    // Not in a video's discussion: its words are the video's, and those are never reviewed.
+    if (!repeated && input.target === conversation.target && !conversation.video)
       void reviewPhrase(input, settings)
         .then((suggestion) => mutate((previous) => {
           const saved = previous.entries.find((entry) => entry.phrase === input.phrase && entry.target === input.target && !entry.reviewed);
@@ -563,13 +564,7 @@ function LanguagePartner() {
       return { ...previous, entries: result.entries, savedConversations: withVideoContext(previous, video) };
     });
     report(repeated ? "Already in your dictionary. Linked to this video." : "Saved to your dictionary and this video.");
-    if (!repeated)
-      void reviewPhrase(input, { ...settings, native: input.native, target: input.target })
-        .then((suggestion) => mutate((previous) => {
-          const saved = previous.entries.find((entry) => entry.phrase === input.phrase && entry.target === input.target && !entry.reviewed);
-          return saved ? { ...previous, entries: markReviewed(previous.entries, saved.id, suggestion) } : previous;
-        }))
-        .catch(() => {});
+    // No check for natural wording here: the phrase is how the video's speakers said it.
   }
   // Check every phrase saved before reviews existed, a couple at a time. Each
   // result is saved as it arrives, so stopping part-way loses nothing.
