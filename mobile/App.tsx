@@ -2470,6 +2470,8 @@ function LanguagePartner() {
               const { speaker: old, ...rest } = p.settings;
               return { ...p, settings: speaker ? { ...rest, speaker } : rest };
             }))}
+            grammarHelp={data.settings.grammarHelp !== false}
+            onGrammarHelp={(value) => void safely(() => mutate((p) => ({ ...p, settings: { ...p.settings, grammarHelp: value } })))}
             translateReplies={translatesReplies(settings)}
             onTranslateReplies={(value) => void safely(() => mutate((p) => ({
               ...p, settings: { ...p.settings, translateReplies: { ...p.settings.translateReplies, [settings.target]: value } },

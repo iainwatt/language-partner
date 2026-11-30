@@ -239,8 +239,8 @@ function grammarRequest(version: Version, lesson: string, input: string, turns: 
   if (!topic) throw new Error("Choose a grammar topic.");
   const request = llmRequestSchema.parse({
     action: "generate", askSpeaker: false,
-    // Help in the learner's own language is the app's "translations" switch.
-    settings: { ...managedPartner, mode: "api", native: "en-US", target: "ru-RU", autoSpeak: false, speaker: "male", translateReplies: { "ru-RU": help } },
+    // Help in the learner's own language is its own switch in the app's settings.
+    settings: { ...managedPartner, mode: "api", native: "en-US", target: "ru-RU", autoSpeak: false, speaker: "male", grammarHelp: help },
     messages: turns.map((message, index) => ({ ...message, id: `m${index}`, final: true, createdAt: "2026-01-01T00:00:00.000Z" })),
     grammar: grammarPracticeSchema.parse({ ...topic, prompt: lesson }),
   });

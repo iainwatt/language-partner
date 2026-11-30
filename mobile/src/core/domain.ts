@@ -198,6 +198,11 @@ export const settingsSchema = z.object({
   partnerModels: z.partialRecord(providerSchema, z.string()).optional(),
   // The learner's own choice per practice language; absent means the script-based default.
   translateReplies: z.record(z.string(), z.boolean()).optional(),
+  // Help in the learner's own language in a grammar drill: a translation and a
+  // hint under each item, and why an answer was wrong. On unless turned off.
+  // It is a switch of its own: a learner who wants no translations in a chat
+  // may still want the help in a drill.
+  grammarHelp: z.boolean().optional(),
   // Whether the learner speaks as a man or a woman, which many languages need
   // to get first-person forms right. The partner asks in the first chat.
   speaker: z.enum(["male", "female"]).optional(),

@@ -18,13 +18,15 @@ const helpTopics = {
 } as const;
 type HelpTopic = keyof typeof helpTopics;
 
-export function SettingsScreen({ email, nativeLanguage, targetLanguage, targetLanguageCode = "ru-RU", autoSpeak, translateReplies, speaker, onSpeaker, level, onLevel, entryCount, conversationCount, dictionaryConnected, busy, notice, localTest, subscriptionLabel, onSubscription, onClose, onFeedback, onGoogle, googleLinked = false, onLanguages, onAutoSpeak, onTranslateReplies, onSignOut, onSignIn }: {
+export function SettingsScreen({ email, nativeLanguage, targetLanguage, targetLanguageCode = "ru-RU", autoSpeak, translateReplies, grammarHelp, onGrammarHelp, speaker, onSpeaker, level, onLevel, entryCount, conversationCount, dictionaryConnected, busy, notice, localTest, subscriptionLabel, onSubscription, onClose, onFeedback, onGoogle, googleLinked = false, onLanguages, onAutoSpeak, onTranslateReplies, onSignOut, onSignIn }: {
   email?: string;
   nativeLanguage: string;
   targetLanguage: string;
   targetLanguageCode?: string;
   autoSpeak: boolean;
   translateReplies: boolean;
+  grammarHelp: boolean;
+  onGrammarHelp: (enabled: boolean) => void;
   speaker?: "male" | "female";
   onSpeaker: (speaker?: "male" | "female") => void;
   // How well the learner speaks the language being practised, as they judge it.
@@ -82,6 +84,11 @@ export function SettingsScreen({ email, nativeLanguage, targetLanguage, targetLa
           <SettingsSection title="Translations" footer={`Adds a translation into ${nativeLanguage} under your partner’s questions and exercises in ${targetLanguage} lessons and roleplays. You can still translate any message yourself.`}>
             <SettingsRow title="Translate partner’s lines" trailing={
               <SettingsSwitch label={`Translate your partner’s ${targetLanguage} lines`} disabled={busy} value={translateReplies} onChange={onTranslateReplies} />
+            } />
+          </SettingsSection>
+          <SettingsSection title="Grammar drills" footer={`In a grammar drill, puts a translation and a hint in ${nativeLanguage} under each item, and says why an answer was wrong. The explanation of what a drill practises is always in ${nativeLanguage}.`}>
+            <SettingsRow title={`Help in ${nativeLanguage}`} trailing={
+              <SettingsSwitch label={`Help in ${nativeLanguage} in grammar drills`} disabled={busy} value={grammarHelp} onChange={onGrammarHelp} />
             } />
           </SettingsSection>
           <SettingsSection title="Your data" footer={email

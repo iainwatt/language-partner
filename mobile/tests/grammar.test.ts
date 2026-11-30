@@ -248,7 +248,9 @@ test("the Russian case topics are drills that say exactly what they practise", a
   const settings = { native: "en-US", target: "ru-RU", provider: "openai", model: "gpt-5.4-mini", mode: "api", autoSpeak: false } as const;
   const lesson = (extra: object = {}, topic = cases[0]) => chatInstruction(llmRequestSchema.parse({ action: "generate", settings: { ...settings, ...extra }, messages: [{ id: "a", role: "user", text: "Start", final: true, createdAt: "" }], grammar: grammarPracticeSchema.parse(topic) }) as any);
   const drill = lesson();
-  assert.match(drill, /^You are a warm language coach running a focused grammar practice session/);
+  assert.match(drill, /^You are a warm language coach running a focused grammar practice session for a learner of Русский whose own language is English\. Speak to the learner in English/);
+  assert.match(drill, /Only the forms, the examples and the items the learner must answer are in Русский/);
+  assert.match(drill, /Do not translate the reference into Русский/);
   assert.match(drill, /CORRECTIONS: Correct only the exact thing this session is practising, and nothing else\. Correct it only when there is no doubt the learner got it wrong/);
   // No note of what the learner meant, and no whole-sentence rewrite.
   assert.doesNotMatch(drill, /NOTE:|Set "meant"|"natural"/);
@@ -257,10 +259,16 @@ test("the Russian case topics are drills that say exactly what they practise", a
   assert.match(drill, /TALLY: After every ten items/);
   assert.match(drill, /Exercise:\n<the item in Русский>\n<its translation in English>\nHint: <a short hint in English/);
   assert.match(drill, /HELP: Give plenty of help in English/);
-  // Help in the learner's language can be turned off.
-  const bare = lesson({ translateReplies: { "ru-RU": false } });
-  assert.match(bare, /NO HELP: The learner has turned help in English off/);
+  // The help has a switch of its own. Without it the items stand alone, but
+  // what is explained is still in the learner's language.
+  const bare = lesson({ grammarHelp: false });
+  assert.match(bare, /NO HELP: The learner has turned the help off.+The opening line, the reference and your few words on each answer stay in English/s);
   assert.doesNotMatch(bare, /HELP: Give plenty|<its translation in English>|Hint: </);
+  // Turning translations off in chats does not touch a drill: the help stays,
+  // and the chat's own rule about writing in one language is not added.
+  const chatOff = lesson({ translateReplies: { "ru-RU": false } });
+  assert.match(chatOff, /HELP: Give plenty of help in English/);
+  assert.doesNotMatch(chatOff, /TRANSLATIONS OFF/);
   // The older lessons keep their own way of running, on the same base prompt.
   const older = lesson({}, topics[0]);
   assert.match(older, /Correct only the exact thing this session is practising/);
