@@ -1,7 +1,7 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Pencil, Volume2 } from "lucide-react-native";
-import type { Entry, SavedConversation } from "../core/domain";
+import { fromVideo, type Entry, type SavedConversation } from "../core/domain";
 import { Button, c, Label, s } from "./components";
 
 export function DictionaryEntryCard({
@@ -33,7 +33,7 @@ export function DictionaryEntryCard({
           <Text style={styles.phrase}>{entry.phrase}</Text>
           <Label muted style={styles.meaning}>{entry.meaning}</Label>
         </Pressable>
-        {entry.suggestion && (
+        {entry.suggestion && !fromVideo(entry) && (
           <View style={styles.suggestion}>
             <Label muted style={{ fontSize: 12 }}>More natural</Label>
             <Text style={styles.suggested}>{entry.suggestion.phrase}</Text>
