@@ -7,6 +7,8 @@
 // place shows the videos the account has saved words from:
 //   npm run export:video-words -- PROJECT_ID USER_UID "Пионерские" camps
 //   npm run export:video-words -- PROJECT_ID USER_UID list
+// and `all` writes every word the account has saved, for the prompt lab:
+//   npm run export:video-words -- PROJECT_ID USER_UID all dictionary
 // The User UID is under Authentication > Users in the Firebase console. Any
 // video exported this way can be chosen in the prompt lab, and named to the
 // video eval with --case.
@@ -18,6 +20,8 @@ import { videoContextId, youtubeId } from "../src/core/videos";
 
 const [projectId, uid, link, name] = process.argv.slice(2);
 const listing = link === "list";
+// "all" in place of a video: every word the account has saved, with no transcript.
+const everything = link === "all";
 if (!projectId || !uid || !link || (!listing && !/^[a-z0-9-]+$/.test(name ?? "")))
   throw new Error('Usage: npm run export:video-words -- PROJECT_ID USER_UID "YOUTUBE_LINK, ID OR PART OF THE TITLE" name\n       npm run export:video-words -- PROJECT_ID USER_UID list');
 
@@ -44,6 +48,17 @@ async function main() {
   const show = (videos: { video: string; count: number; title: string }[]) => videos.map((item) => `  ${item.video}  ${String(item.count).padStart(4)} words  ${item.title}`).join("\n");
   if (listing) {
     console.log(`Videos this account has saved words from:\n${show(await mine())}`);
+    return;
+  }
+  const plain = (entry: FirebaseFirestore.DocumentData) => ({
+    phrase: String(entry.phrase),
+    meaning: String(entry.meaning),
+    ...(entry.example?.text ? { example: { text: String(entry.example.text), ...(entry.example.translation ? { translation: String(entry.example.translation) } : {}) } } : {}),
+  });
+  if (everything) {
+    const file = join("evals", "fixtures", `${name}.words.json`);
+    writeFileSync(file, `${JSON.stringify(all.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).map(plain), null, 1)}\n`);
+    console.log(`Wrote all ${all.length} saved words, in the order they were saved, to ${file}.`);
     return;
   }
   // The video is named by its link or ID, or by some words of its title.

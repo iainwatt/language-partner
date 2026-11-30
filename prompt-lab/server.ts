@@ -10,15 +10,16 @@
 // Running needs an OpenAI key, in prompt-lab/.env (see .env.example). Without
 // one the prompts can still be read and compared.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { managedModel, managedPartner } from "../mobile/src/core/managedAi";
 import { parseChatReply } from "../mobile/src/core/corrections";
 import { coachHints, readHint, transcriptWithHighlights, videoSchema, type CoachQuestion } from "../mobile/src/core/videos";
 import { chatInstruction, llmRequestSchema, parseKeys } from "../mobile/server/llm";
-import { chatPrompts, chatPromptVersion, stepPrompts, stepPromptVersion } from "../mobile/server/prompts";
+import { chatPrompts, chatPromptVersion, stepPrompts, stepPromptVersion, tagsPrompts, tagsPromptVersion } from "../mobile/server/prompts";
+import { allTags, knownTags, wordTypes } from "../mobile/src/core/tags";
 import { generate } from "../mobile/server/providers";
-import { chatSchemaFormat, videoQuestionsSchemaFormat } from "../mobile/server/schemas";
+import { chatSchemaFormat, videoQuestionsSchemaFormat, wordTagsSchemaFormat } from "../mobile/server/schemas";
 import { judge } from "../mobile/evals/checks";
 import { russianCases } from "../mobile/evals/cases.ru";
 import { allVideoCases as russianVideoCases } from "../mobile/evals/video.cases.ru";
@@ -77,8 +78,35 @@ const families = {
     ]),
     text: (version: Version) => (stepPrompts[version as keyof typeof stepPrompts] as { videoQuestions: (native: string, target: string) => string }).videoQuestions(native, target),
   },
+  tags: {
+    name: "Word tags",
+    versions: Object.keys(tagsPrompts),
+    current: tagsPromptVersion as string,
+    inputs: wordLists().flatMap((list) => [
+      { id: `${list.id}|50`, name: `50 of the ${list.words.length} words in "${list.id}"`, about: "Taken evenly through the list. Sent as the app sends them, 25 to a request." },
+      ...(list.words.length > 50 ? [{ id: `${list.id}|${list.words.length}`, name: `All ${list.words.length} words in "${list.id}"`, about: "Sent as the app sends them, 25 to a request." }] : []),
+    ]),
+    text: (version: Version) => tagsPrompts[version as keyof typeof tagsPrompts](native, target),
+  },
 };
 type Family = keyof typeof families;
+
+// Saved words to tag: every list of words that has been exported, the whole
+// dictionary or one video's (see mobile/scripts/export-video-words.ts).
+type SavedWord = { phrase: string; meaning: string; example?: { text: string } };
+function wordLists(): { id: string; words: SavedWord[] }[] {
+  const folder = join("evals", "fixtures");
+  return readdirSync(folder).filter((file) => file.endsWith(".words.json")).sort().flatMap((file) => {
+    try {
+      const words = JSON.parse(readFileSync(join(folder, file), "utf8")) as SavedWord[];
+      return words.length ? [{ id: file.slice(0, -".words.json".length), words }] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+// Some of a list, taken evenly through it.
+const spread = <T,>(all: T[], keep: number) => all.filter((_, index) => Math.floor((index * keep) / all.length) !== Math.floor(((index - 1) * keep) / all.length));
 
 // Everything the model is given for a run: which model, how hard it is asked
 // to think, the whole system instruction (the prompt and the context added
@@ -150,6 +178,43 @@ async function runQuestions(prompt: string, input: string) {
   };
 }
 
+// Tagging: the chosen words, in batches of 25 as the app sends them.
+function tagsRequest(prompt: string, input: string) {
+  const [id, count] = input.split("|");
+  const list = wordLists().find((item) => item.id === id);
+  if (!list) throw new Error("Choose a list of words.");
+  const words = spread(list.words, Math.min(list.words.length, Number(count) || 50));
+  const model = managedModel("tags");
+  const settings = { ...managedPartner, ...model, mode: "api" as const, native: "en-US", target: "ru-RU", autoSpeak: false };
+  const batches: SavedWord[][] = [];
+  for (let at = 0; at < words.length; at += 25) batches.push(words.slice(at, at + 25));
+  const message = (batch: SavedWord[]) => JSON.stringify({ tags: allTags, items: batch.map((word, index) => ({ number: index + 1, phrase: word.phrase, meaning: word.meaning, ...(word.example?.text ? { sentence: word.example.text } : {}) })) });
+  const format = wordTagsSchemaFormat(allTags);
+  const sent: Sent = { model: settings.model, effort: model.effort, format: format.name, instruction: prompt, messages: batches.map((batch) => ({ role: "user", text: message(batch) })) };
+  return { words, batches, settings, model, format, message, sent };
+}
+async function runTags(prompt: string, input: string) {
+  const { words, batches, settings, model, format, message, sent } = tagsRequest(prompt, input);
+  const raws = await Promise.all(batches.map((batch) => generate(settings, [{ role: "user", text: message(batch) }], prompt, keys(), fetch, undefined, { effort: model.effort, format })));
+  const tags = batches.flatMap((batch, at) => {
+    const found: (string[] | null)[] = batch.map(() => null);
+    for (const item of (JSON.parse(raws[at]).items ?? []) as { number: number; tags: string[] }[])
+      if (item.number >= 1 && item.number <= batch.length) found[item.number - 1] = knownTags(item.tags);
+    return found;
+  });
+  return {
+    kind: "tags" as const,
+    words: words.map((word, index) => ({
+      phrase: word.phrase, meaning: word.meaning, sentence: word.example?.text ?? "",
+      // What it is, apart from the form it is in.
+      types: tags[index] ? wordTypes.filter((tag) => tags[index]!.includes(tag)) : null,
+      forms: tags[index] ? tags[index]!.filter((tag) => !(wordTypes as readonly string[]).includes(tag)) : null,
+    })),
+    raw: raws.join("\n"),
+    sent,
+  };
+}
+
 const send = (response: ServerResponse, status: number, body: unknown, type = "application/json") => {
   response.writeHead(status, { "content-type": `${type}; charset=utf-8`, "cache-control": "no-store" });
   response.end(typeof body === "string" ? body : JSON.stringify(body));
@@ -180,7 +245,7 @@ createServer(async (request, response) => {
       const family = families[body.family as Family];
       if (!family || !family.versions.includes(body.version)) return send(response, 404, { error: "No such prompt." });
       const prompt = typeof body.prompt === "string" && body.prompt.trim() ? body.prompt : family.text(body.version);
-      return send(response, 200, body.family === "chat" ? chatRequest(body.version, prompt, String(body.input ?? ""), body.custom ?? {}).sent : questionsRequest(prompt, String(body.input ?? "")).sent);
+      return send(response, 200, body.family === "chat" ? chatRequest(body.version, prompt, String(body.input ?? ""), body.custom ?? {}).sent : body.family === "tags" ? tagsRequest(prompt, String(body.input ?? "")).sent : questionsRequest(prompt, String(body.input ?? "")).sent);
     }
     if (request.method === "POST" && url.pathname === "/api/run") {
       const body = await read(request);
@@ -188,7 +253,7 @@ createServer(async (request, response) => {
       if (!family || !family.versions.includes(body.version)) return send(response, 404, { error: "No such prompt." });
       const prompt = typeof body.prompt === "string" && body.prompt.trim() ? body.prompt : family.text(body.version);
       const started = Date.now();
-      const result = body.family === "chat" ? await runChat(body.version, prompt, String(body.input ?? ""), body.custom ?? {}) : await runQuestions(prompt, String(body.input ?? ""));
+      const result = body.family === "chat" ? await runChat(body.version, prompt, String(body.input ?? ""), body.custom ?? {}) : body.family === "tags" ? await runTags(prompt, String(body.input ?? "")) : await runQuestions(prompt, String(body.input ?? ""));
       return send(response, 200, { ...result, seconds: Math.round((Date.now() - started) / 100) / 10 });
     }
     send(response, 404, { error: "Not found." });
