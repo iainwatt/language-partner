@@ -72,6 +72,8 @@ import { untagged, wordTypesIn, type Tag } from "./src/core/tags";
 import { writingSystem } from "./src/core/domain";
 import { grammarAccentRanges } from "./src/core/grammarAccent";
 import { drillLow, wordsForDrill, type DrillItem } from "./src/core/drills";
+import { recallSources, withoutRecall, withWordsToRecall, wordsOf } from "./src/core/recall";
+import { RecallBox } from "./src/ui/RecallBox";
 import { audio } from "./src/services/nativeAudio";
 import {
   reply,
@@ -481,6 +483,10 @@ function LanguagePartner() {
   const practice = preview
     ? reviewEntries[previewIndex % Math.max(1, reviewEntries.length)]
     : due[0];
+  // A change to the conversation on screen.
+  function updateChat(change: (item: Conversation) => Conversation) {
+    return mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === conversation.id ? change(item) : item)) })).catch((error) => report(error.message));
+  }
   async function close() {
     setPanel(null);
     setSelection(null);
@@ -1424,6 +1430,19 @@ function LanguagePartner() {
         )}
         {tab === "chat" ? (
           <>
+            {/* In an ordinary chat: words from an earlier conversation to use while talking,
+                above the conversation and still there as it grows. */}
+            {!conversation.practiceOf && !conversation.grammar && !conversation.roleplay && !conversation.video
+              && (!!conversation.recall || !conversation.messages.length) && (
+              <RecallBox
+                chat={conversation}
+                sources={recallSources(data.savedConversations, data.conversations, data.entries, conversation)}
+                wordsOf={(id) => wordsOf(data.entries, id, conversation)}
+                onAdd={(words, from) => void updateChat((item) => withWordsToRecall(item, words, from))}
+                onChange={(fields) => void updateChat((item) => (item.recall ? { ...item, recall: { ...item.recall, ...fields } } : item))}
+                onDismiss={() => void updateChat(withoutRecall)}
+              />
+            )}
             <ScrollView
               ref={transcript}
               style={{ flex: 1 }}

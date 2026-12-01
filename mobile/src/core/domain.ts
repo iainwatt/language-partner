@@ -128,6 +128,10 @@ export const conversationSchema = z.object({
     shown: z.boolean().optional(),
     // Phrases of earlier rounds on the same batch, not to be given again.
     done: z.array(z.string().max(300)).max(300).optional(),
+    // In an ordinary chat: the saved conversation the words were last taken
+    // from, and whether the learner has folded the box away.
+    from: z.string().max(128).optional(),
+    hidden: z.boolean().optional(),
   }).optional(),
   // For a video's discussion: questions prepared from the sentences its saved
   // words came from, one for each word, and from other lines of the video when
