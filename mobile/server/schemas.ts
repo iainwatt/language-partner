@@ -315,3 +315,14 @@ export const drillChatSchemaFormat: JsonSchemaFormat = {
     required: [...(grammarChatSchemaFormat.schema as { required: string[] }).required, "question"],
   },
 };
+
+// Which of a numbered list of phrases a learner used.
+export const recalledSchemaFormat: JsonSchemaFormat = {
+  name: "phrases_used",
+  schema: {
+    type: "object",
+    properties: { used: { type: "array", items: { type: "integer" } } },
+    required: ["used"],
+    additionalProperties: false,
+  },
+};

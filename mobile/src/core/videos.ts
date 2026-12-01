@@ -306,44 +306,81 @@ export const transcriptWithHighlights = (lines: VideoLine[], phrases: string[]) 
 export type CoachQuestion = PreparedQuestion & { hints: { phrase: string; meaning: string }[] };
 export const allCoachQuestionsOf = (conversation: Conversation): CoachQuestion[] =>
   (conversation.questions ?? []).filter((item): item is CoachQuestion => Array.isArray(item.hints));
-// About fifteen questions make a session. More than twenty are shared between
-// two sessions, and more than forty-five between three, by taking every other
-// question or every third: each session then still runs the length of the video.
-export const sessionsFor = (questions: number) => (questions > 45 ? 3 : questions > 20 ? 2 : 1);
-// Which session a discussion is on (from 0), and how many its questions make.
+// Ten questions make a batch, taken in the order of the video, so each batch
+// is about one stretch of it. A last batch of four or fewer is not worth
+// sitting down to, and goes with the one before.
+export const batchSize = 10;
+export const sessionsFor = (questions: number) => Math.max(1, Math.floor(questions / batchSize) + (questions % batchSize > 4 && questions > batchSize ? 1 : 0));
+// Which batch a discussion is on (from 0), and how many its questions make.
 export function sessionOf(conversation: Conversation) {
   const sessions = sessionsFor(allCoachQuestionsOf(conversation).length);
   return { session: (conversation.session ?? 0) % sessions, sessions };
 }
-// The questions of the session a discussion is on: what its coach is given.
+// The questions of the batch a discussion is on: what its coach is given.
 export function coachQuestionsOf(conversation: Conversation): CoachQuestion[] {
   const { session, sessions } = sessionOf(conversation);
-  return allCoachQuestionsOf(conversation).filter((_, index) => index % sessions === session);
+  const all = allCoachQuestionsOf(conversation);
+  return all.slice(session * batchSize, session === sessions - 1 ? all.length : (session + 1) * batchSize);
 }
-// Starting the discussion again moves it on to the next session's questions,
-// and round to the first after the last; nothing counts as asked.
+// Starting the discussion again moves it on to the next batch of questions,
+// and round to the first after the last; nothing counts as asked, and the
+// round of recalling the last batch's phrases is over.
 export function withNextSession(conversation: Conversation): Conversation {
   const { session, sessions } = sessionOf(conversation);
-  return { ...conversation, session: (session + 1) % sessions, questions: conversation.questions?.map(({ times: _times, ...question }) => question) };
+  const { recall: _recall, ...rest } = conversation;
+  return { ...rest, session: (session + 1) % sessions, questions: conversation.questions?.map(({ times: _times, ...question }) => question) };
 }
-// The numbers, counting from 1, of the questions the coach has asked. Once
-// every one has been asked none is listed, and they are gone through again.
+// The numbers, counting from 1, of the batch's questions the coach has asked.
 export function askedNumbers(conversation: Conversation): number[] {
-  const all = coachQuestionsOf(conversation);
-  const asked = all.flatMap((item, index) => ((item.times ?? 0) > 0 ? [index + 1] : []));
-  return asked.length === all.length ? [] : asked;
+  return coachQuestionsOf(conversation).flatMap((item, index) => ((item.times ?? 0) > 0 ? [index + 1] : []));
 }
+// How far through its batch a discussion is, for the learner to see.
+export function questionProgress(conversation: Conversation) {
+  return { asked: askedNumbers(conversation).length, total: coachQuestionsOf(conversation).length };
+}
+// Whether every question of the batch has been put to the learner.
+export const questionsDone = (conversation: Conversation) => {
+  const { asked, total } = questionProgress(conversation);
+  return total > 0 && asked === total;
+};
+// After a batch the learner talks about the video freely, trying to use the
+// phrases that were the hints to its questions; they are shown the meanings
+// only. Up to ten are chosen: the learner's own saved phrases before the
+// teacher's suggestions, and shorter before longer.
+export const recallLimit = 10;
+export function recallWords(conversation: Conversation, saved: string[], done: string[] = []): { phrase: string; meaning: string }[] {
+  const plain = (text: string) => ` ${text.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  const mine = saved.map(plain).filter((phrase) => phrase.trim());
+  const own = (phrase: string) => mine.some((had) => plain(phrase).includes(had) || had.includes(plain(phrase)));
+  const hints = coachQuestionsOf(conversation).flatMap((question) => question.hints)
+    .map((hint) => ({ phrase: hint.phrase.trim(), meaning: hint.meaning.trim() }))
+    .filter((hint, index, all) => hint.phrase && hint.meaning && all.findIndex((other) => plain(other.phrase) === plain(hint.phrase)) === index)
+    // A further round takes up where the last left off.
+    .filter((hint) => !done.some((had) => plain(had) === plain(hint.phrase)));
+  return hints
+    .sort((a, b) => Number(own(b.phrase)) - Number(own(a.phrase)) || a.phrase.length - b.phrase.length)
+    .slice(0, recallLimit);
+}
+// A further round on the same batch: the next phrases, none of them given
+// before. The discussion as it is when there are no more.
+export function withMoreToRecall(conversation: Conversation, saved: string[]): Conversation {
+  if (!conversation.recall) return conversation;
+  const done = [...(conversation.recall.done ?? []), ...conversation.recall.words.map((word) => word.phrase)];
+  const words = recallWords(conversation, saved, done);
+  return words.length ? { ...conversation, recall: { words, found: [], done } } : conversation;
+}
+// How many phrases of the batch have not been in a round yet.
+export const moreToRecall = (conversation: Conversation, saved: string[]) =>
+  !!conversation.recall && withMoreToRecall(conversation, saved) !== conversation;
+// The phrases of a recall round the learner has yet to use.
+export const recallLeft = (conversation: Conversation) =>
+  (conversation.recall?.words ?? []).filter((word) => !conversation.recall!.found.includes(word.phrase));
 // The discussion with one more asking of a question recorded, by its number.
 export function withQuestionAsked(conversation: Conversation, number: number): Conversation {
   const mine = coachQuestionsOf(conversation);
   const asked = mine[number - 1];
   if (!asked) return conversation;
-  const again = askedNumbers(conversation).length === 0 && mine.every((item) => (item.times ?? 0) > 0);
-  return {
-    ...conversation,
-    // Going round again starts the count afresh, so the list of those asked is right.
-    questions: conversation.questions?.map((item) => (item === asked ? { ...item, times: again ? 1 : (item.times ?? 0) + 1 } : again && mine.includes(item as CoachQuestion) ? { ...item, times: 0 } : item)),
-  };
+  return { ...conversation, questions: conversation.questions?.map((item) => (item === asked ? { ...item, times: (item.times ?? 0) + 1 } : item)) };
 }
 // The hints under a question, one to a line as "word — meaning". A hint that
 // holds one of the learner's own saved phrases, or sits inside one, is theirs;
