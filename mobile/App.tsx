@@ -72,6 +72,8 @@ import { untagged, wordTypesIn, type Tag } from "./src/core/tags";
 import { writingSystem } from "./src/core/domain";
 import { grammarAccentRanges } from "./src/core/grammarAccent";
 import { drillLow, wordsForDrill, type DrillItem } from "./src/core/drills";
+import { recallSources, withoutRecall, withWordsToRecall, wordsOf } from "./src/core/recall";
+import { RecallBox } from "./src/ui/RecallBox";
 import { audio } from "./src/services/nativeAudio";
 import {
   reply,
@@ -486,6 +488,10 @@ function LanguagePartner() {
   const practice = preview
     ? reviewEntries[previewIndex % Math.max(1, reviewEntries.length)]
     : due[0];
+  // A change to the conversation on screen.
+  function updateChat(change: (item: Conversation) => Conversation) {
+    return mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === conversation.id ? change(item) : item)) })).catch((error) => report(error.message));
+  }
   // What highlighted words mean is looked up as soon as the highlight settles,
   // and shown above the reply box. The same words are not asked about twice.
   function lookUpHighlight(text: string, message: Message) {
@@ -1055,6 +1061,28 @@ function LanguagePartner() {
     draft("");
     await openVideoDiscussion(cleared);
   }
+  // On from a recall round to the next batch of questions, in the same
+  // conversation: its first question is put to the learner as it was written.
+  // After the last batch a new set of questions is written instead.
+  async function moreVideoQuestions() {
+    if (!conversation.video || busy) return;
+    const { session, sessions } = sessionOf(conversation);
+    if (session + 1 >= sessions) return newVideoQuestions();
+    await audio.stop();
+    const first = coachQuestionsOf(withNextSession(conversation))[0];
+    if (!first) return;
+    const messageId = id();
+    const hints = coachHints(first, contextEntries(data!.entries, conversation.id).map((entry) => entry.phrase));
+    await mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === conversation.id
+      ? { ...withQuestionAsked(withNextSession(item), 1), messages: [...item.messages, {
+          id: messageId, role: "assistant" as const, text: first.question, final: true, createdAt: new Date().toISOString(),
+          ...(settings.mode === "api" ? { provider: settings.provider } : {}),
+          ...(hints ? { hints } : {}),
+        }] }
+      : item)) }));
+    afterReply(conversation, messageId, first.question);
+    if (settings.autoSpeak) await audio.play("chat", spokenMessage(first.question, conversation), conversation.target);
+  }
   // Clear the discussion and begin it again with a new set of questions.
   async function newVideoQuestions() {
     if (!conversation.video || busy) return;
@@ -1455,6 +1483,19 @@ function LanguagePartner() {
         )}
         {tab === "chat" ? (
           <>
+            {/* In an ordinary chat: words from an earlier conversation to use while talking,
+                above the conversation and still there as it grows. */}
+            {!conversation.practiceOf && !conversation.grammar && !conversation.roleplay && !conversation.video
+              && (!!conversation.recall || !conversation.messages.length) && (
+              <RecallBox
+                chat={conversation}
+                sources={recallSources(data.savedConversations, data.conversations, data.entries, conversation)}
+                wordsOf={(id) => wordsOf(data.entries, id, conversation)}
+                onAdd={(words, from) => void updateChat((item) => withWordsToRecall(item, words, from))}
+                onChange={(fields) => void updateChat((item) => (item.recall ? { ...item, recall: { ...item.recall, ...fields } } : item))}
+                onDismiss={() => void updateChat(withoutRecall)}
+              />
+            )}
             <ScrollView
               ref={transcript}
               style={{ flex: 1 }}
@@ -1658,15 +1699,14 @@ function LanguagePartner() {
                     const recall = conversation.recall!;
                     const left = recallLeft(conversation);
                     const got = recall.words.filter((word) => recall.found.includes(word.phrase));
-                    const saved = contextEntries(data.entries, conversation.id).map((entry) => entry.phrase);
                     const update = (change: (item: Conversation) => Conversation) =>
                       void mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === conversation.id && item.recall ? change(item) : item)) }));
                     return (
                       <>
                         <Label muted>
-                          {!left.length ? `You used all ${recall.words.length}.`
-                            : recall.shown ? "These are the ones still to use."
-                            : got.length ? `You used ${got.length}. Can you remember any more?`
+                          {!left.length ? `You remembered all ${recall.words.length}.`
+                            : recall.shown ? "These are the ones still to use. Hide them and have another go."
+                            : got.length ? `You remembered ${got.length}. Can you remember any more?`
                             : "Talk about the video and use as many of these as you can remember. Each one goes when you use it."}
                         </Label>
                         {left.length > 0 && (
@@ -1686,20 +1726,32 @@ function LanguagePartner() {
                             {`✓ ${got.map((word) => word.phrase).join(" · ")}`}
                           </Text>
                         )}
-                        <View style={s.wrap}>
-                          {left.length > 0 && !recall.shown && (
-                            <Button small onPress={() => update((item) => ({ ...item, recall: { ...item.recall!, shown: true } }))}>Show me the ones left</Button>
-                          )}
-                          {(!left.length || recall.shown) && moreToRecall(conversation, saved) && (
-                            <Button small onPress={() => update((item) => withMoreToRecall(item, saved))}>More phrases from these questions</Button>
-                          )}
-                        </View>
-                        {!left.length && !moreToRecall(conversation, saved) && (
-                          <Label muted>That is all of them. Start the conversation again for the next questions.</Label>
+                        {/* A look at the ones left when no more will come, then away again for another go. */}
+                        {left.length > 0 && (
+                          <View style={s.wrap}>
+                            <Button small onPress={() => update((item) => ({ ...item, recall: { ...item.recall!, shown: !item.recall!.shown } }))}>
+                              {recall.shown ? "Hide them and try again" : "Show me the ones left"}
+                            </Button>
+                          </View>
                         )}
                       </>
                     );
                   })()}
+                </View>
+              )}
+              {/* Where to go from a recall round, at the foot of the conversation: on to the next
+                  questions, or another round on phrases from these questions not yet practised. */}
+              {conversation.video && conversation.recall && !busy && conversation.messages.at(-1)?.role !== "user" && (
+                <View style={s.wrap}>
+                  <Button small onPress={() => void safely(moreVideoQuestions)}>
+                    {sessionOf(conversation).session + 1 < sessionOf(conversation).sessions ? "More questions" : "New questions"}
+                  </Button>
+                  {moreToRecall(conversation, contextEntries(data.entries, conversation.id).map((entry) => entry.phrase)) && (
+                    <Button small onPress={() => void mutate((previous) => ({ ...previous, conversations: previous.conversations.map((item) => (item.id === conversation.id
+                      ? withMoreToRecall(item, contextEntries(previous.entries, item.id).map((entry) => entry.phrase)) : item)) }))}>
+                      Practise more words
+                    </Button>
+                  )}
                 </View>
               )}
               {!busy && conversation.roleplay && !conversation.messages.length && (
