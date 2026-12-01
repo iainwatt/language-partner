@@ -66,10 +66,34 @@ const someThemes = ["parenting", "dealing with emotions", "describing children's
 // A text to find themes in, with no themes yet, with a few an earlier
 // conversation might have left, or with the set a learner is started off with.
 const themeSets: Record<string, string[]> = { none: [], some: someThemes, seed: seedThemes };
-const themeInputs = russianVideoCases.flatMap((item) => [
-  { id: `${item.id}|seed`, name: `${item.video.title} — ${item.saved.length} saved words, with the ${seedThemes.length} starter themes`, about: `The learner has the themes every learner is started off with: ${seedThemes.join(", ")}.` },
-  { id: `${item.id}|none`, name: `${item.video.title} — ${item.saved.length} saved words, no themes yet`, about: "The whole text and every word saved from it. The learner has no themes yet, so all are new." },
-  { id: `${item.id}|some`, name: `${item.video.title} — ${item.saved.length} saved words, with ${someThemes.length} themes already`, about: `The learner already has these themes, from other conversations: ${someThemes.join(", ")}. They should be used where they fit, and new ones added only where needed.` },
+// The texts there are to find themes in: each video exported with the words
+// saved from it, and each saved conversation exported with its words, where a
+// summary or script of what was said stands in for the text
+// (see mobile/scripts/export-video-words.ts, with `every`).
+type ThemeText = { id: string; title: string; text: string; words: { phrase: string; meaning: string }[]; kind: "video" | "conversation" };
+function themeTexts(): ThemeText[] {
+  const folder = join("evals", "fixtures");
+  const talks = readdirSync(folder).filter((file) => file.endsWith(".talk.json")).sort().flatMap((file): ThemeText[] => {
+    try {
+      const talk = JSON.parse(readFileSync(join(folder, file), "utf8")) as { title: string; text: string; words: { phrase: string; meaning: string }[] };
+      return talk.words?.length && talk.text ? [{ id: file.slice(0, -".talk.json".length), title: talk.title, text: talk.text, words: talk.words.map((word) => ({ phrase: word.phrase, meaning: word.meaning })), kind: "conversation" }] : [];
+    } catch {
+      return [];
+    }
+  });
+  return [
+    ...russianVideoCases.filter((item) => item.saved.length).map((item): ThemeText => ({
+      id: item.id, title: item.video.title, kind: "video",
+      text: item.video.lines.map((line) => line.text.trim()).filter(Boolean).join(" "),
+      words: item.saved.map((word) => ({ phrase: word.phrase, meaning: word.meaning })),
+    })),
+    ...talks,
+  ];
+}
+const themeInputs = themeTexts().flatMap((item) => [
+  { id: `${item.id}|seed`, name: `${item.title} — ${item.words.length} saved words, with the ${seedThemes.length} starter themes`, about: `${item.kind === "video" ? "A video's whole text" : "A saved conversation, by its summary or script,"} and every word saved from it. The learner has the themes every learner is started off with: ${seedThemes.join(", ")}.` },
+  { id: `${item.id}|none`, name: `${item.title} — ${item.words.length} saved words, no themes yet`, about: "The learner has no themes yet, so all are new." },
+  { id: `${item.id}|some`, name: `${item.title} — ${item.words.length} saved words, with ${someThemes.length} themes already`, about: `The learner already has these themes, from other conversations: ${someThemes.join(", ")}. They should be used where they fit, and new ones added only where needed.` },
 ]);
 const families = {
   chat: {
@@ -277,14 +301,13 @@ async function runDrill(prompt: string, input: string) {
 // Themes: the whole text and every word saved from it, in one request.
 function themesRequest(prompt: string, input: string) {
   const [id, had] = input.split("|");
-  const testCase = russianVideoCases.find((item) => item.id === id);
+  const testCase = themeTexts().find((item) => item.id === id);
   if (!testCase) throw new Error("Choose a text.");
   const existing = themeSets[had] ?? [];
-  const words = testCase.saved.map((word) => ({ phrase: word.phrase, meaning: word.meaning }));
+  const words = testCase.words;
   const model = managedModel("themes");
   const settings = { ...managedPartner, ...model, mode: "api" as const, native: "en-US", target: "ru-RU", autoSpeak: false };
-  const text = testCase.video.lines.map((line) => line.text.trim()).filter(Boolean).join(" ");
-  const messages = [{ role: "user" as const, text: themesMessage(text, words, existing) }];
+  const messages = [{ role: "user" as const, text: themesMessage(testCase.text, words, existing) }];
   const sent: Sent = { model: settings.model, effort: model.effort, format: themesSchemaFormat.name, instruction: prompt, messages };
   return { words, existing, settings, model, messages, sent };
 }

@@ -38,11 +38,20 @@ export const unthemed = (themes: Theme[], count: number) =>
 // into groups that later ones can join: subjects people talk about, and kinds
 // of word that do one job whatever the subject.
 export const seedThemes = [
-  "parenting", "children's behaviour", "feelings and coping", "family and relationships", "school and learning",
-  "work and career", "money and business", "travel and holidays", "health and the body", "home and daily life",
-  "politics and power", "war and conflict", "religion and belief", "history and the past", "change and decline",
-  "growth and progress", "rules and responsibility", "persuading and agreeing",
-  "adjectives for describing people", "verbs for how something went", "time expressions", "linking words and fillers", "quantities and degree",
+  // Home and people.
+  "parenting", "children's behaviour", "memories and childhood", "family and relationships", "friendship and social life", "love and dating",
+  "feelings and coping", "home and daily life", "food and cooking", "health and the body", "sport and fitness",
+  // Out in the world.
+  "school and learning", "work and career", "money and business", "travel and holidays", "the city and getting around", "nature and weather",
+  "technology and the internet", "media and entertainment", "society and culture",
+  // Public life.
+  "politics and power", "war and conflict", "law and crime", "religion and belief", "history and the past",
+  // How things go.
+  "change and decline", "growth and progress", "success and failure", "problems and solutions", "plans and goals",
+  "rules and responsibility", "persuading and agreeing", "opinions and arguments", "cause and effect",
+  // Kinds of word, whatever the subject.
+  "adjectives for describing people", "adjectives for describing things", "verbs for how something went", "verbs of speaking and thinking",
+  "time expressions", "linking words and fillers", "quantities and degree", "colloquial expressions",
 ];
 
 // The second job: a check of the themes the first job made.

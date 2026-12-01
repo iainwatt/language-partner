@@ -9,10 +9,14 @@
 //   npm run export:video-words -- PROJECT_ID USER_UID list
 // and `all` writes every word the account has saved, for the prompt lab:
 //   npm run export:video-words -- PROJECT_ID USER_UID all dictionary
+// and `every` writes every text the account has saved words from, each under
+// a name of its own: its videos, with their transcripts, and its saved
+// conversations, with their summaries. A video already exported is left alone:
+//   npm run export:video-words -- PROJECT_ID USER_UID every
 // The User UID is under Authentication > Users in the Firebase console. Any
 // video exported this way can be chosen in the prompt lab, and named to the
 // video eval with --case.
-import { writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
@@ -22,7 +26,11 @@ const [projectId, uid, link, name] = process.argv.slice(2);
 const listing = link === "list";
 // "all" in place of a video: every word the account has saved, with no transcript.
 const everything = link === "all";
-if (!projectId || !uid || !link || (!listing && !/^[a-z0-9-]+$/.test(name ?? "")))
+// "every" in its place: each text the account has saved words from, one after another.
+const everyText = link === "every";
+// A text with fewer saved words than this is not worth looking for themes in.
+const fewest = 5;
+if (!projectId || !uid || !link || (!listing && !everyText && !/^[a-z0-9-]+$/.test(name ?? "")))
   throw new Error('Usage: npm run export:video-words -- PROJECT_ID USER_UID "YOUTUBE_LINK, ID OR PART OF THE TITLE" name\n       npm run export:video-words -- PROJECT_ID USER_UID list');
 
 async function main() {
@@ -61,6 +69,50 @@ async function main() {
     const file = join("evals", "fixtures", `${name}.words.json`);
     writeFileSync(file, `${JSON.stringify(all.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).map(plain), null, 1)}\n`);
     console.log(`Wrote all ${all.length} saved words, in the order they were saved, to ${file}.`);
+    return;
+  }
+  if (everyText) {
+    const folder = join("evals", "fixtures");
+    const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "x";
+    const wordsOf = (context: string) => all
+      .filter((entry) => Array.isArray(entry.conversationIds) && entry.conversationIds.includes(context))
+      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+      .map(plain);
+    // Videos exported before, under names of their own, are not written again under another.
+    const have = new Set(readdirSync(folder).filter((file) => file.endsWith(".ru.json")).flatMap((file) => {
+      try { return [String(JSON.parse(readFileSync(join(folder, file), "utf8")).youtubeId)]; } catch { return []; }
+    }));
+    let wrote = 0;
+    for (const item of await mine()) {
+      if (item.count < fewest || have.has(item.video)) continue;
+      for (const path of languages.map((language) => `videos/${language}/items/${item.video}`).concat(`users/${uid}/videos/${item.video}`)) {
+        const found = (await db.doc(path).get()).data();
+        if (!Array.isArray(found?.lines) || !found.lines.length) continue;
+        const file = `video-${slug(item.video)}`;
+        writeFileSync(join(folder, `${file}.ru.json`), `${JSON.stringify({
+          youtubeId: item.video, title: String(found.title ?? item.video), language: String(found.language ?? "ru-RU"),
+          lines: found.lines.map((line: { start: number; text: string; translation?: string }) => ({ start: Number(line.start), text: String(line.text), ...(line.translation ? { translation: String(line.translation) } : {}) })),
+        }, null, 1)}\n`);
+        writeFileSync(join(folder, `${file}.words.json`), `${JSON.stringify(wordsOf(videoContextId(item.video)), null, 1)}\n`);
+        console.log(`Video: ${item.count} words, "${item.title}" → ${file}`);
+        wrote++;
+        break;
+      }
+    }
+    // Saved conversations that are not a video's: what was said in them stands in for a text.
+    for (const doc of (await db.collection(`users/${uid}/savedConversations`).get()).docs) {
+      const saved = doc.data();
+      if (doc.id.startsWith("video-")) continue;
+      const words = wordsOf(doc.id);
+      // The script is in the language being learned; failing that, the outline or summary of what was said.
+      const text = [saved.script, saved.outline, saved.summary, saved.description].map((part) => (typeof part === "string" ? part.trim() : "")).find(Boolean) ?? "";
+      if (words.length < fewest || !text) continue;
+      const file = `talk-${slug(doc.id).slice(0, 40)}`;
+      writeFileSync(join(folder, `${file}.talk.json`), `${JSON.stringify({ id: doc.id, title: String(saved.title ?? doc.id), text, words }, null, 1)}\n`);
+      console.log(`Conversation: ${words.length} words, "${String(saved.title ?? doc.id)}" → ${file}`);
+      wrote++;
+    }
+    console.log(wrote ? `Wrote ${wrote} texts to ${folder}. Start the prompt lab again to see them.` : `Nothing new to write: every text with ${fewest} or more saved words is already there.`);
     return;
   }
   // The video is named by its link or ID, or by some words of its title.
