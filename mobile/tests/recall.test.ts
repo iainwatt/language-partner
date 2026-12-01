@@ -47,3 +47,27 @@ test("an ordinary chat can take words from an earlier conversation to recall whi
   // The chat's own saved conversation is not offered to itself.
   assert.deepEqual(recallSources(saved, [], all, { ...chat, id: "work" }).map((source) => source.id), ["skye"]);
 });
+
+test("a new chat can take ten words of a theme, by chance, whichever conversations they came from", async () => {
+  const { recallThemes, shuffled, wordsOfTheme } = await import("../src/core/recall");
+  const all = entries([
+    ...Array.from({ length: 14 }, (_, index) => [`слово ${index}`, `word ${index}`, index % 2 ? "skye" : "work"] as [string, string, string]),
+    ["совещание", "meeting", "work"],
+  ]).map((entry) => ({ ...entry, themes: entry.phrase.startsWith("слово") ? ["parenting", ...(/ [012]$/.test(entry.phrase) ? ["time expressions"] : [])] : [] }));
+  // Themes with the most words first; a word with no theme counts for none.
+  assert.deepEqual(recallThemes(all, chat), [{ theme: "parenting", words: 14 }, { theme: "time expressions", words: 3 }]);
+  assert.deepEqual(recallThemes(all, { native: "en-US", target: "es-ES" }), []);
+  // A theme's words come from every conversation that has them.
+  assert.equal(wordsOfTheme(all, "parenting", chat).length, 14);
+  assert.deepEqual(wordsOfTheme(all, "time expressions", chat).map((word) => word.phrase).sort(), ["слово 0", "слово 1", "слово 2"]);
+  // Ten are taken, in a chance order, and the rest are there for another round.
+  let next = 0;
+  const mixed = shuffled(wordsOfTheme(all, "parenting", chat), () => [0.9, 0.1, 0.5, 0.3, 0.7][next++ % 5]);
+  assert.equal(mixed.length, 14);
+  assert.notDeepEqual(mixed, wordsOfTheme(all, "parenting", chat));
+  assert.deepEqual([...mixed].sort((a, b) => a.phrase.localeCompare(b.phrase)), [...wordsOfTheme(all, "parenting", chat)].sort((a, b) => a.phrase.localeCompare(b.phrase)));
+  const round = withWordsToRecall(chat, mixed, "theme:parenting");
+  assert.equal(round.recall!.words.length, 10);
+  assert.equal(round.recall!.from, "theme:parenting");
+  assert.equal(wordsNotYetHad(round, wordsOfTheme(all, "parenting", chat)), 4);
+});

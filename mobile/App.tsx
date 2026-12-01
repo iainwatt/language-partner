@@ -72,7 +72,7 @@ import { untagged, wordTypesIn, type Tag } from "./src/core/tags";
 import { writingSystem } from "./src/core/domain";
 import { grammarAccentRanges } from "./src/core/grammarAccent";
 import { drillLow, wordsForDrill, type DrillItem } from "./src/core/drills";
-import { recallSources, withoutRecall, withWordsToRecall, wordsOf } from "./src/core/recall";
+import { recallSources, recallThemes, withoutRecall, withWordsToRecall, wordsOf, wordsOfTheme } from "./src/core/recall";
 import { RecallBox } from "./src/ui/RecallBox";
 import { knownThemes, themeCounts, themeJobs, themeName, withoutThemes, withThemes } from "./src/core/themes";
 import { audio } from "./src/services/nativeAudio";
@@ -1545,6 +1545,8 @@ function LanguagePartner() {
                 chat={conversation}
                 sources={recallSources(data.savedConversations, data.conversations, data.entries, conversation)}
                 wordsOf={(id) => wordsOf(data.entries, id, conversation)}
+                themes={recallThemes(data.entries, conversation)}
+                wordsOfTheme={(theme) => wordsOfTheme(data.entries, theme, conversation)}
                 onAdd={(words, from) => void updateChat((item) => withWordsToRecall(item, words, from))}
                 onChange={(fields) => void updateChat((item) => (item.recall ? { ...item, recall: { ...item.recall, ...fields } } : item))}
                 onDismiss={() => void updateChat(withoutRecall)}
