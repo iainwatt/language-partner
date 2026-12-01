@@ -326,3 +326,28 @@ export const recalledSchemaFormat: JsonSchemaFormat = {
     additionalProperties: false,
   },
 };
+
+// The themes a conversation's saved words belong to: each with the numbers of its words.
+export const themesSchemaFormat: JsonSchemaFormat = {
+  name: "word_themes",
+  schema: {
+    type: "object",
+    properties: {
+      themes: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            theme: { type: "string" },
+            new: { type: "boolean" },
+            words: { type: "array", items: { type: "integer" } },
+          },
+          required: ["theme", "new", "words"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["themes"],
+    additionalProperties: false,
+  },
+};

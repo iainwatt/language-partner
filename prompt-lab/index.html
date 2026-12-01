@@ -202,6 +202,14 @@ function show(index, result) {
         <td>${(word.forms ?? []).map((tag) => `<span class="tag form">${escape(tag)}</span>`).join(" ") || "<span class='tr'>–</span>"}</td></tr>`).join("")}
       </tbody></table>
       <details><summary>Exactly what the model returned</summary><pre>${escape(result.raw)}</pre></details>`;
+  } else if (result.kind === "themes") {
+    const word = (item) => `<div class="hint"><b>${escape(item.phrase)}</b> <span class="tr">${escape(item.meaning)}</span></div>`;
+    out.innerHTML = `
+      <h3>${result.themes.length} themes · ${result.themes.filter((theme) => theme.new).length} new · ${result.count - result.left.length} of ${result.count} words in a theme · ${result.left.length} left out</h3>
+      ${result.themes.map((theme) => `<h3>${escape(theme.theme)} <span class="chip ${theme.new ? "fail" : "pass"}">${theme.new ? "new" : "already had"}</span> <span class="tr">${theme.words.length} words</span></h3>${theme.words.map(word).join("")}`).join("")}
+      ${result.unused.length ? `<h3>Themes the learner had that were not used</h3><div class="tr">${result.unused.map(escape).join(", ")}</div>` : ""}
+      <details><summary>${result.left.length} words in no theme</summary>${result.left.map(word).join("")}</details>
+      <details><summary>Exactly what the model returned</summary><pre>${escape(result.raw)}</pre></details>`;
   } else if (result.kind === "drill") {
     const uses = [...new Set(result.items.map((item) => item.use))];
     out.innerHTML = `

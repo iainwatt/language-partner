@@ -24,6 +24,7 @@ import { translatePromptV1 } from "./translate.v1";
 import { reviewPromptV0 } from "./review.v0";
 import { reviewPromptV1 } from "./review.v1";
 import { tagsPromptV0 } from "./tags.v0";
+import { themesPromptV0 } from "./themes.v0";
 import { annotateV0 } from "./annotate.v0";
 import { annotateV1 } from "./annotate.v1";
 import { annotateV2 } from "./annotate.v2";
@@ -140,6 +141,10 @@ export const drillPrompt = drillPrompts[drillPromptVersion];
 export const recallPrompts = { v0: recallPromptV0 };
 export const recallPromptVersion: keyof typeof recallPrompts = "v0";
 export const recallPrompt = recallPrompts[recallPromptVersion];
+// The themes a conversation's saved words belong to. In the prompt lab only, so far.
+export const themesPrompts = { v0: themesPromptV0 };
+export const themesPromptVersion: keyof typeof themesPrompts = "v0";
+export const themesPrompt = themesPrompts[themesPromptVersion];
 export const tagsPrompts = { v0: tagsPromptV0 };
 export const tagsPromptVersion: keyof typeof tagsPrompts = "v0";
 export const tagsPrompt = tagsPrompts[tagsPromptVersion];
