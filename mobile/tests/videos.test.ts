@@ -382,6 +382,14 @@ test("a video with few saved words still gets questions, and its words are liste
   const mine = entries.filter((entry) => entry.conversationIds.includes(id));
   assert.deepEqual(inVideoOrder(mine, video).map((entry) => entry.phrase), ["исполняется", "одевается", "зоопарк"]);
   assert.deepEqual(inVideoOrder(mine, undefined), mine);
+  // A word belongs with the video's lesson only if it is in the video's text;
+  // one that is not goes to the dictionary on its own. Without the text to hand, nothing is turned away.
+  const { inVideoText, lineOfVideo } = await import("../src/core/videos");
+  assert.equal(inVideoText({ phrase: "одевается" }, video), true);
+  assert.equal(inVideoText({ phrase: "зоопарк" }, video), false);
+  assert.equal(inVideoText({ phrase: "зоопарк" }, undefined), true);
+  assert.equal(inVideoText({ phrase: "зоопарк" }, { ...video, lines: [] }), true);
+  assert.ok(lineOfVideo({ phrase: "исполняется" }, video) < lineOfVideo({ phrase: "одевается" }, video));
 });
 
 test("a video's questions are written with their hints from the transcript with the learner's highlights marked", async () => {

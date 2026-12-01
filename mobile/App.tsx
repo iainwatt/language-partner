@@ -106,7 +106,7 @@ import { defaultReadingSpeed, meaningKey, restKey } from "./src/core/practice";
 import { PracticeScreen } from "./src/ui/PracticeScreen";
 import { VideoScreen, VideosScreen } from "./src/ui/VideoScreen";
 import { removeVideo, useAdmin, useVideos } from "./src/services/videos";
-import { addedToday, allCoachQuestionsOf, askedNumbers, coachHints, coachQuestionsOf, questionProgress, questionsDone, moreToRecall, recallLeft, recallWords, withMoreToRecall, sessionOf, withNextSession, lineWith, readHint, withHintSaved, withQuestionAsked, linksPerDay, linkVideoEntries, makeVideoConversation, savedFromLink, videoContext, videoContextId, youtubeId, type Video } from "./src/core/videos";
+import { inVideoOrder, inVideoText, addedToday, allCoachQuestionsOf, askedNumbers, coachHints, coachQuestionsOf, questionProgress, questionsDone, moreToRecall, recallLeft, recallWords, withMoreToRecall, sessionOf, withNextSession, lineWith, readHint, withHintSaved, withQuestionAsked, linksPerDay, linkVideoEntries, makeVideoConversation, savedFromLink, videoContext, videoContextId, youtubeId, type Video } from "./src/core/videos";
 import { RecordScreen } from "./src/ui/RecordScreen";
 import { ReadingScreen, type ReadingSource } from "./src/ui/ReadingScreen";
 import { saveReading, useReadings } from "./src/services/readings";
@@ -486,8 +486,35 @@ function LanguagePartner() {
     setSelection(null);
     await audio.closeTranslator();
   }
+  // The words of a saved conversation as they are listed: those of a "Watch
+  // and repeat" video in the order they come in its text, whenever they were saved.
+  function lessonWords(id: string) {
+    return inVideoOrder(contextEntries(data!.entries, id), allVideos.find((item) => videoContextId(item.youtubeId) === id));
+  }
   async function save(input: DictionaryInput) {
     let repeated = false;
+    // A word saved while talking about a video belongs with the video's lesson
+    // only if it is in the video's text. One that is not (the partner's own
+    // wording, say) goes to the dictionary on its own, attached to no lesson.
+    const video = conversation.video && allVideos.find((item) => item.youtubeId === conversation.video!.youtubeId);
+    if (video && !inVideoText(input, video)) {
+      await mutate((previous) => {
+        const result = saveEntry(previous.entries, input);
+        repeated = result.duplicate;
+        return { ...previous, entries: result.entries };
+      });
+      report(repeated ? "Already in your dictionary." : "Saved to your dictionary. It is not in the video's text, so it is not listed with this lesson.");
+      if (!repeated) tagSaved(input);
+      // Not the video's wording, so it is checked for natural wording like any other saved phrase.
+      if (!repeated && input.target === conversation.target)
+        void reviewPhrase(input, settings)
+          .then((suggestion) => mutate((previous) => {
+            const saved = previous.entries.find((entry) => entry.phrase === input.phrase && entry.target === input.target && !entry.reviewed);
+            return saved ? { ...previous, entries: markReviewed(previous.entries, saved.id, suggestion) } : previous;
+          }))
+          .catch(() => {});
+      return;
+    }
     await mutate((previous) => {
       const result = saveEntry(previous.entries, {
         ...input,
@@ -1421,7 +1448,7 @@ function LanguagePartner() {
                 <PracticeIntroduction
                   key={conversation.id}
                   context={activeContext}
-                  words={contextEntries(data.entries, activeContext.id)}
+                  words={lessonWords(activeContext.id)}
                   onToggleTranslations={() => {
                     preserveTranscriptPosition.current = true;
                   }}
@@ -2485,7 +2512,7 @@ function LanguagePartner() {
         {panel === "lexicon" && activeContext && (
           <ConversationLexiconSheet
             title={activeContext.title}
-            words={contextEntries(data.entries, activeContext.id)}
+            words={lessonWords(activeContext.id)}
             onClose={() => setPanel(null)}
           />
         )}
