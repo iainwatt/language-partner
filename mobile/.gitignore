@@ -57,3 +57,8 @@ functions/lib/
 functions/.env*
 !functions/.env.example
 functions/.secret.local
+
+# A learner's own exported texts and saved words, for the prompt lab
+# (npm run export:video-words -- PROJECT UID every). Personal, and re-exported often.
+evals/fixtures/video-*.json
+evals/fixtures/talk-*.json
