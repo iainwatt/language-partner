@@ -39,6 +39,13 @@ export function DictionaryEntryCard({
               {shownTags(entry).map((tag) => <Text key={tag} style={styles.tag}>{tag}</Text>)}
             </View>
           )}
+          {/* The themes it belongs to, and how it is said on them at large when the saved phrase is tied to its text. */}
+          {!!entry.themes?.length && (
+            <Text style={styles.themes} accessibilityLabel={`Themes: ${entry.themes.join(", ")}`}>{entry.themes.join(" · ")}</Text>
+          )}
+          {!!entry.general && !!entry.themes?.length && (
+            <Text style={styles.themes} accessibilityLabel={`More generally: ${entry.general}`}>{`more generally: ${entry.general}`}</Text>
+          )}
         </Pressable>
         {entry.suggestion && !fromVideo(entry) && (
           <View style={styles.suggestion}>
@@ -79,6 +86,7 @@ const styles = StyleSheet.create({
   phrase: { fontSize: 18, lineHeight: 24, color: c.ink, fontWeight: "500" },
   meaning: { lineHeight: 20 },
   tags: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 },
+  themes: { fontSize: 12, lineHeight: 17, color: c.muted, marginTop: 2 },
   tag: { fontSize: 12, lineHeight: 16, color: c.accentText, backgroundColor: c.pale, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 1, overflow: "hidden" },
   context: { minHeight: 36, justifyContent: "center" },
   suggestion: { gap: 4, marginVertical: 4, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: c.accent },

@@ -101,3 +101,66 @@ export function applyThemesCheck(themes: Theme[], words: ThemedWord[], verdicts:
   }
   return { themes: next.filter((theme) => theme.words.length).map((theme) => ({ ...theme, words: theme.words.sort((a, b) => a - b) })), general, changes };
 }
+
+// ---- Themes in the dictionary ----
+
+// A word as the dictionary holds it, for what is done here.
+type Held = { id: string; phrase: string; meaning: string; native: string; target: string; conversationIds: string[]; themes?: string[]; general?: string };
+// A text words were saved from: a video's transcript, or what was said in a saved conversation.
+export type ThemeSource = { id: string; text: string };
+// One request to make: a text (empty for words saved on their own) and the words to put into themes.
+export type ThemeJob<T extends Held> = { text: string; entries: T[] };
+
+// How many words go in one request. A text with more is taken in parts.
+export const themeBatch = 120;
+// How many themes one word may carry.
+export const themesPerWord = 12;
+
+// The words not yet looked at. One that has been, and that no theme took, has an empty list and is left alone.
+export const withoutThemes = <T extends { themes?: string[] }>(entries: T[]) => entries.filter((entry) => entry.themes === undefined);
+
+// The requests to make for some words: each word goes with the first text it
+// was saved from that there is, and those saved on their own go together with
+// no text at all. With `all`, every word is done again.
+export function themeJobs<T extends Held>(entries: T[], sources: ThemeSource[], all = false): ThemeJob<T>[] {
+  const texts = new Map(sources.filter((source) => source.text.trim()).map((source) => [source.id, source.text.trim()]));
+  const groups = new Map<string, T[]>();
+  for (const entry of all ? entries : withoutThemes(entries)) {
+    const from = entry.conversationIds.find((id) => texts.has(id)) ?? "";
+    // Words of different language pairs never go in one request.
+    const key = `${entry.native}|${entry.target}|${from}`;
+    groups.set(key, [...(groups.get(key) ?? []), entry]);
+  }
+  return [...groups].flatMap(([key, words]) => {
+    const text = texts.get(key.split("|").slice(2).join("|")) ?? "";
+    return Array.from({ length: Math.ceil(words.length / themeBatch) }, (_, part) => ({ text, entries: words.slice(part * themeBatch, (part + 1) * themeBatch) }));
+  });
+}
+// The words of a request with what came back for them. Every word of it is
+// marked as looked at, with an empty list if no theme took it. With `all`,
+// what a word had before is replaced; otherwise it is added to.
+export function withThemes<T extends Held>(entries: T[], job: ThemeJob<T>, found: { themes: string[][]; general: (string | null | undefined)[] }, all = false): T[] {
+  const at = new Map(job.entries.map((entry, index) => [entry.id, index]));
+  return entries.map((entry) => {
+    const index = at.get(entry.id);
+    if (index === undefined) return entry;
+    const names = [...new Set([...(all ? [] : entry.themes ?? []), ...(found.themes[index] ?? []).map((name) => plain(name).slice(0, 60)).filter(Boolean)])].slice(0, themesPerWord);
+    const general = found.general[index]?.trim().slice(0, 300);
+    const { general: _had, ...rest } = entry;
+    return { ...(all ? rest : entry), themes: names, ...(general && names.length ? { general } : {}) } as T;
+  });
+}
+// The themes a learner has: the ones they are started with, their own, and
+// any their words carry, in that order, each once.
+export function knownThemes(entries: { themes?: string[] }[], own: string[] = []): string[] {
+  return [...new Set([...seedThemes, ...own.map(plain), ...entries.flatMap((entry) => entry.themes ?? [])].filter(Boolean))];
+}
+// The themes to list, each with how many words it has: those with the most
+// first. A theme of the learner's own is listed even with none yet.
+export function themeCounts(entries: { themes?: string[] }[], own: string[] = []): { theme: string; count: number }[] {
+  const counts = new Map<string, number>(own.map((name) => [plain(name), 0]));
+  for (const entry of entries) for (const name of entry.themes ?? []) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return [...counts].filter(([name]) => name).map(([theme, count]) => ({ theme, count })).sort((a, b) => b.count - a.count || a.theme.localeCompare(b.theme));
+}
+// A theme's name as it is kept: lower case, single spaces.
+export const themeName = (name: string) => plain(name).slice(0, 60);

@@ -117,6 +117,17 @@ export async function videoQuestions(
     ...(asked.length ? { asked: asked.slice(-60).map((question) => question.slice(0, 600)) } : {}),
   }, writerTimeout)).videoQuestions ?? [];
 }
+// The themes some saved words belong to, and for a phrase tied to its text a
+// more general form: one list and one form (or none) for each word, in order.
+export async function findThemes(text: string, words: { phrase: string; meaning: string }[], themes: string[], settings: Settings): Promise<{ themes: string[][]; general: (string | null)[] }> {
+  const found = await call<{ themes?: string[][]; general?: (string | null)[] }>({
+    action: "themes", settings,
+    text: text.slice(0, 60000),
+    words: words.map((word) => ({ phrase: word.phrase.slice(0, 300), meaning: word.meaning.slice(0, 300) })),
+    themes: themes.slice(0, 200),
+  }, writerTimeout);
+  return { themes: words.map((_, index) => (Array.isArray(found.themes?.[index]) ? found.themes![index] : [])), general: words.map((_, index) => found.general?.[index] ?? null) };
+}
 // Which of some phrases the learner used in what they said: their places in
 // the list, from 0. Nothing found when it cannot be asked.
 export async function recalledPhrases(text: string, phrases: string[], settings: Settings): Promise<number[]> {

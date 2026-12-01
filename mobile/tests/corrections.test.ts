@@ -300,7 +300,7 @@ test("a saved phrase is reviewed, and a better one waits on its card until accep
   assert.equal(write(entry).update.fields.suggestion, undefined);
   assert.ok(write(entry).updateMask.fieldPaths.includes("suggestion"));
   const rules = (await import("node:fs")).readFileSync("firestore.rules", "utf8");
-  assert.match(rules, /'conversationIds', 'example', 'suggestion', 'reviewed', 'tags'\]\)/);
+  assert.match(rules, /'conversationIds', 'example', 'suggestion', 'reviewed', 'tags', 'themes', 'general'\]\)/);
 });
 
 test("the script writer fits saved phrases to the sentence instead of pasting them in", () => {
