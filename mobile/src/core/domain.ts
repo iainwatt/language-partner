@@ -188,6 +188,13 @@ export const entrySchema = z.object({
   // What the word is and the form it is in. Absent until it has been tagged;
   // empty when it has been and nothing was certain.
   tags: tagsSchema.optional(),
+  // The themes the word belongs to ("parenting", "time expressions"), so that
+  // words from different conversations can be practised together. Absent until
+  // it has been looked at; empty when it has been and no theme took it.
+  themes: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
+  // The phrase as it would be said on its themes at large, when the saved
+  // phrase is tied to the one text it came from by a word in it.
+  general: z.string().trim().min(1).max(300).optional(),
   createdAt: z.string(),
   due: date,
   interval: z.number().int().min(0),
@@ -220,6 +227,8 @@ export const settingsSchema = z.object({
   // each item. On unless turned off. It is a switch of its own: a learner who
   // wants no translations in a chat may still want them in a drill.
   grammarHelp: z.boolean().optional(),
+  // Themes the learner has added themselves, for their words to be put into.
+  themes: z.array(z.string().trim().min(1).max(60)).max(60).optional(),
   // Whether the learner speaks as a man or a woman, which many languages need
   // to get first-person forms right. The partner asks in the first chat.
   speaker: z.enum(["male", "female"]).optional(),

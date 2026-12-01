@@ -72,13 +72,15 @@ import { untagged, wordTypesIn, type Tag } from "./src/core/tags";
 import { writingSystem } from "./src/core/domain";
 import { grammarAccentRanges } from "./src/core/grammarAccent";
 import { drillLow, wordsForDrill, type DrillItem } from "./src/core/drills";
-import { recallSources, withoutRecall, withWordsToRecall, wordsOf } from "./src/core/recall";
+import { recallSources, recallThemes, withoutRecall, withWordsToRecall, wordsOf, wordsOfTheme } from "./src/core/recall";
 import { RecallBox } from "./src/ui/RecallBox";
+import { knownThemes, themeCounts, themeJobs, themeName, withoutThemes, withThemes } from "./src/core/themes";
 import { audio } from "./src/services/nativeAudio";
 import {
   reply,
   replyWithCorrections,
   recalledPhrases,
+  findThemes,
   drillItems,
   summarizeConversation,
   translate,
@@ -260,6 +262,14 @@ function LanguagePartner() {
   const [bulkTagging, setBulkTagging] = useState<{ done: number; total: number } | null>(null);
   const stopBulkTagging = useRef(false);
   const [tagFilter, setTagFilter] = useState<Tag | "">("");
+  // The dictionary by theme: which of its two views is showing, the theme the
+  // words are narrowed to, a theme being typed in, and how far a run has got.
+  const [dictionaryView, setDictionaryView] = useState<"words" | "themes">("words");
+  const [themeFilter, setThemeFilter] = useState("");
+  const [newTheme, setNewTheme] = useState("");
+  const [theming, setTheming] = useState<{ done: number; total: number } | null>(null);
+  const themingNow = useRef(false);
+  const themedOnOpen = useRef(false);
   const latestSaved = useRef<SavedConversation[]>([]);
   latestSaved.current = data?.savedConversations ?? [];
   const [issueSheet, setIssueSheet] = useState<Issue | "new" | null>(null);
@@ -308,6 +318,14 @@ function LanguagePartner() {
     (panel === null || panel === "translate" || panel === "lexicon" || panel === "grammarReminder");
   const trial = useConversationAccess(account?.uid, practising);
   usePartnerUsage(data, mutate, practising && !trial.blocked ? data!.settings.provider : null, false, account?.uid);
+  // Words with no themes yet are put into them when the dictionary is opened,
+  // once each time it is opened, without being asked.
+  useEffect(() => {
+    if (tab !== "dictionary") { themedOnOpen.current = false; return; }
+    if (!data || !dictionaryReady || themedOnOpen.current || data.settings.mode !== "api" || !account) return;
+    themedOnOpen.current = true;
+    if (withoutThemes(data.entries).length) void runThemes();
+  }, [tab, dictionaryReady, !!data, !!account]);
   function openPaywall() {
     Keyboard.dismiss();
     void audio.pause();
@@ -669,6 +687,54 @@ function LanguagePartner() {
       else report(`Tagging stopped: ${error.message ?? String(error)}. What was tagged is saved.`);
     } finally {
       setBulkTagging(null);
+    }
+  }
+  // Put words into themes, a text at a time: each video or saved conversation
+  // with its words, then the words saved on their own. Each text is saved as
+  // it comes back, so stopping part-way loses nothing. Without `all` only the
+  // words not yet looked at are done; with it every word is done again, which
+  // is how words reach a theme the learner has just added.
+  async function runThemes(all = false) {
+    if (themingNow.current || settings.mode !== "api") return;
+    const sources = data!.savedConversations.map((context) => {
+      const video = allVideos.find((item) => videoContextId(item.youtubeId) === context.id);
+      return { id: context.id, text: video?.lines.length ? video.lines.map((line) => line.text.trim()).filter(Boolean).join(" ") : (context.script || context.outline || context.summary || context.description || "") };
+    });
+    const jobs = themeJobs(data!.entries, sources, all);
+    if (!jobs.length) return;
+    themingNow.current = true;
+    const total = jobs.reduce((sum, job) => sum + job.entries.length, 0);
+    let done = 0;
+    setTheming({ done, total });
+    // Themes found in one text are on offer to the next.
+    let themes = knownThemes(all ? [] : data!.entries, data!.settings.themes);
+    // A text that fails is passed over and the rest go on: its words stay
+    // unlooked-at and are tried again the next time the dictionary is opened.
+    let missed = 0, running = 0, why = "";
+    try {
+      for (const job of jobs) {
+        try {
+          const found = await findThemes(job.text, job.entries, themes, { ...settings, native: job.entries[0].native, target: job.entries[0].target });
+          themes = [...new Set([...themes, ...found.themes.flat().map(themeName)])].filter(Boolean);
+          await mutate((previous) => ({ ...previous, entries: withThemes(previous.entries, job, found, all) }));
+          running = 0;
+        } catch (error: any) {
+          if (isPaywallError(error)) throw error;
+          missed += job.entries.length;
+          why = error.message ?? String(error);
+          // Three in a row failing is not one slow text: something is wrong, and going on would only waste requests.
+          if (++running >= 3) throw error;
+        }
+        done += job.entries.length;
+        setTheming({ done, total });
+      }
+      if (missed) report(`Themes could not be found for ${missed} of ${total} words (${why}). They will be tried again when you next open the dictionary.`);
+    } catch (error: any) {
+      if (isPaywallError(error)) openPaywall();
+      else report(`Finding themes stopped: ${error.message ?? String(error)}. What was done is saved.`);
+    } finally {
+      themingNow.current = false;
+      setTheming(null);
     }
   }
   // Check every phrase saved before reviews existed, a couple at a time. Each
@@ -1412,6 +1478,7 @@ function LanguagePartner() {
               : "Ready when you are");
   const filtered = data.entries.filter((e) =>
     (!tagFilter || e.tags?.includes(tagFilter)) &&
+    (!themeFilter || e.themes?.includes(themeFilter)) &&
     `${e.phrase} ${e.meaning}`
       .toLocaleLowerCase()
       .includes(search.toLocaleLowerCase()),
@@ -1491,6 +1558,8 @@ function LanguagePartner() {
                 chat={conversation}
                 sources={recallSources(data.savedConversations, data.conversations, data.entries, conversation)}
                 wordsOf={(id) => wordsOf(data.entries, id, conversation)}
+                themes={recallThemes(data.entries, conversation)}
+                wordsOfTheme={(theme) => wordsOfTheme(data.entries, theme, conversation)}
                 onAdd={(words, from) => void updateChat((item) => withWordsToRecall(item, words, from))}
                 onChange={(fields) => void updateChat((item) => (item.recall ? { ...item, recall: { ...item.recall, ...fields } } : item))}
                 onDismiss={() => void updateChat(withoutRecall)}
@@ -2199,6 +2268,53 @@ function LanguagePartner() {
                 )}
               </View>
             )}
+            {/* The dictionary as a list of words, or by the themes the words belong to. */}
+            <View style={s.wrap}>
+              <Button small primary={dictionaryView === "words"} onPress={() => setDictionaryView("words")}>Words</Button>
+              <Button small primary={dictionaryView === "themes"} onPress={() => setDictionaryView("themes")}>Themes</Button>
+              {!!themeFilter && dictionaryView === "words" && (
+                <Button small onPress={() => setThemeFilter("")}>{`${themeFilter} ✕`}</Button>
+              )}
+            </View>
+            {!!theming && (
+              <View style={[s.row, { alignItems: "center" }]}>
+                <ActivityIndicator size="small" color={c.accent} />
+                <Label muted style={{ flex: 1 }}>Finding themes: {theming.done} of {theming.total} words</Label>
+              </View>
+            )}
+            {dictionaryView === "themes" && (
+              <View style={{ gap: 10 }}>
+                <Label muted>Words that belong together, from all your conversations. Tap a theme to see its words.</Label>
+                {themeCounts(data.entries, data.settings.themes).map(({ theme, count }) => (
+                  <Pressable key={theme} accessibilityRole="button" accessibilityLabel={`${theme}, ${count} words`}
+                    onPress={() => { setThemeFilter(theme); setDictionaryView("words"); }}
+                    style={({ pressed }) => [styles.themeRow, pressed && { opacity: 0.65 }]}>
+                    <Text style={styles.themeName}>{theme}</Text>
+                    <Label muted>{count ? `${count} ${count === 1 ? "word" : "words"}` : "no words yet"}</Label>
+                  </Pressable>
+                ))}
+                {!themeCounts(data.entries, data.settings.themes).length && !theming && (
+                  <Label muted>No themes yet. They are found from the words you save.</Label>
+                )}
+                {/* A theme of the learner's own. Words reach it when the themes are found again. */}
+                <View style={s.row}>
+                  <Field accessibilityLabel="A theme of your own" placeholder="Add a theme of your own…" value={newTheme} onChangeText={setNewTheme}
+                    style={{ flex: 1, minHeight: 44, paddingVertical: 10, lineHeight: 22 }} />
+                  <Button small disabled={!themeName(newTheme) || (data.settings.themes ?? []).length >= 60} onPress={() => {
+                    const name = themeName(newTheme);
+                    setNewTheme("");
+                    void mutate((previous) => ({ ...previous, settings: { ...previous.settings, themes: [...new Set([...(previous.settings.themes ?? []), name])].slice(0, 60) } }));
+                  }}>Add</Button>
+                </View>
+                {settings.mode === "api" && data.entries.length > 0 && (
+                  <View style={{ gap: 6 }}>
+                    <Button small disabled={!!theming} onPress={() => void runThemes(true)}>Find themes again</Button>
+                    <Label muted style={{ fontSize: 13 }}>Goes through every word afresh. Do this after adding a theme of your own, so that words are put into it.</Label>
+                  </View>
+                )}
+              </View>
+            )}
+            {dictionaryView === "words" && (<>
             {/* Narrow the list to one kind of word. Only kinds you have are offered. */}
             {wordTypesIn(data.entries).length > 0 && (
               <View style={s.wrap}>
@@ -2257,6 +2373,7 @@ function LanguagePartner() {
                 onSuggestion={(accept) => void safely(() => settleSuggestion(entry, accept))}
               />
             ))}
+            </>)}
           </ScrollView>
         ) : (
           <ScrollView contentContainerStyle={styles.page}>
@@ -3145,6 +3262,8 @@ const styles = StyleSheet.create({
     borderLeftColor: c.accent,
   },
   hints: { alignSelf: "stretch", gap: 2 },
+  themeRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: c.line, backgroundColor: c.paper },
+  themeName: { flex: 1, color: c.ink, fontFamily: fonts.serif, fontSize: 18, lineHeight: 24 },
   highlightLine: { color: c.muted, fontFamily: fonts.serif, fontSize: 16, lineHeight: 23, paddingHorizontal: 6, paddingBottom: 6 },
   // What a phrase to recall means: a pill with a line round it.
   pill: { borderWidth: 1, borderColor: c.line, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: c.paper },

@@ -60,3 +60,29 @@ export function withoutRecall(chat: Conversation): Conversation {
   const { recall: _recall, ...rest } = chat;
   return rest;
 }
+
+// ---- Words by theme ----
+
+// The words of a theme that can go in a round: in the languages of this chat, with a meaning to show.
+export function wordsOfTheme(entries: Entry[], theme: string, chat: Pick<Conversation, "native" | "target">): RecallWord[] {
+  return entries
+    .filter((entry) => entry.themes?.includes(theme) && entry.target === chat.target && entry.native === chat.native && entry.phrase.trim() && entry.meaning.trim() && entry.phrase.length <= 300 && entry.meaning.length <= 300)
+    .map((entry) => ({ phrase: entry.phrase.trim(), meaning: entry.meaning.trim() }));
+}
+// The themes to offer a chat words from: those with the most words in its languages first.
+export function recallThemes(entries: Entry[], chat: Pick<Conversation, "native" | "target">, limit = 12): { theme: string; words: number }[] {
+  const counts = new Map<string, number>();
+  for (const entry of entries)
+    if (entry.target === chat.target && entry.native === chat.native && entry.meaning.trim())
+      for (const theme of entry.themes ?? []) counts.set(theme, (counts.get(theme) ?? 0) + 1);
+  return [...counts].map(([theme, words]) => ({ theme, words })).sort((a, b) => b.words - a.words || a.theme.localeCompare(b.theme)).slice(0, limit);
+}
+// Some words in a chance order, so that a theme gives a different ten each time.
+export function shuffled<T>(items: T[], random: () => number = Math.random): T[] {
+  const next = [...items];
+  for (let at = next.length - 1; at > 0; at--) {
+    const other = Math.floor(random() * (at + 1));
+    [next[at], next[other]] = [next[other], next[at]];
+  }
+  return next;
+}

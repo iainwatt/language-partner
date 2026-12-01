@@ -17,6 +17,7 @@ import { practiceContextSchema } from "../src/core/practiceContext";
 import { transcriptLimit, videoPracticeSchema } from "../src/core/videos";
 import { bundledGrammarTopics, grammarPracticeSchema } from "../src/core/grammar";
 import { allTags, knownTags, type Tag } from "../src/core/tags";
+import { applyThemesCheck, readThemes, themeBatch, themesCheckMessage, themesMessage } from "../src/core/themes";
 import { drillBatch, drillItemSchema, itemBlock, lessonForCoach, lessonForWriter, lessonWithoutExamples, soundItems } from "../src/core/drills";
 import {
   annotatePrompt,
@@ -24,6 +25,8 @@ import {
   annotatePromptVersion,
   chatPrompt,
   drillPrompt,
+  themesPrompt,
+  themesCheckPrompt,
   recallPrompt,
   grammarPrompt,
   meaningsPrompt,
@@ -48,6 +51,8 @@ import {
   questionsSchemaFormat,
   videoChatSchemaFormat,
   drillChatSchemaFormat,
+  themesSchemaFormat,
+  themesCheckSchemaFormat,
   recalledSchemaFormat,
   drillItemsSchemaFormat,
   grammarChatSchemaFormat,
@@ -220,6 +225,28 @@ export const llmRequestSchema = z.discriminatedUnion("action", [
     text: z.string().max(16000).default(""),
   }).refine((input) => (input.step === "write" ? !!input.outline : input.step === "rests" ? input.sentences.length > 0 : !!input.text.trim() && (input.step !== "meanings" || input.phrases.length > 0)), {
     message: "This script step is missing what it works from.",
+  }),
+  z.object({
+    // The themes some saved words belong to: found, then checked.
+    action: z.literal("themes"),
+    conversationSessionId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/).optional(),
+    trackPractice: z.boolean().optional(),
+    settings,
+    // What the words were saved from; empty for words saved on their own.
+    text: z.string().max(transcriptLimit + 2000).default(""),
+    words: z.array(z.object({ phrase: z.string().trim().min(1).max(300), meaning: z.string().max(300) })).min(1).max(themeBatch),
+    // The themes the learner already has.
+    themes: z.array(z.string().trim().min(1).max(60)).max(200).default([]),
+  }),
+  z.object({
+    // The check on the themes found for some words: the second of the two requests.
+    action: z.literal("themesCheck"),
+    conversationSessionId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/).optional(),
+    trackPractice: z.boolean().optional(),
+    settings,
+    words: z.array(z.object({ phrase: z.string().trim().min(1).max(300), meaning: z.string().max(300) })).min(1).max(themeBatch),
+    // What the first request found: each theme with the numbers, from 1, of its words.
+    found: z.array(z.object({ theme: z.string().trim().min(1).max(60), new: z.boolean(), words: z.array(z.number().int().min(1).max(themeBatch)).max(themeBatch) })).max(60),
   }),
   z.object({
     // Which of some phrases the learner used in what they just said.
@@ -837,6 +864,46 @@ export async function executeLlm(
     return { text: raw.trim() };
   }
   const speaker = input.settings.speaker ? (input.settings.speaker === "male" ? "a man" : "a woman") : undefined;
+  // Finding the themes and checking them are two requests from the app, not
+  // one: together they ran past the time a request is allowed.
+  if (input.action === "themes") {
+    // Words saved on their own have no text, and are placed by what they mean.
+    const found = await generate(
+      input.settings,
+      [{ role: "user", text: themesMessage(input.text || "(There is no text: these words were saved on their own.)", input.words, input.themes) }],
+      themesPrompt(languageName(input.settings.native), languageName(input.settings.target)),
+      keys, transport, observeUsage,
+      modelOptions("themes", input.settings.model, undefined, { format: themesSchemaFormat, deadlineMs: Date.now() + WRITER_DEADLINE_MS }),
+    );
+    let themes: ReturnType<typeof readThemes> = [];
+    try { themes = readThemes((JSON.parse(found.trim()) as { themes?: unknown }).themes, input.words.length, input.themes); } catch {}
+    return { found: themes };
+  }
+  if (input.action === "themesCheck") {
+    const words = input.words;
+    // Only themes with words that are in the list are checked.
+    const before = readThemes(input.found, words.length, input.found.filter((theme) => !theme.new).map((theme) => theme.theme));
+    let themes = before;
+    let general: Record<number, string> = {};
+    if (before.length) {
+      const checked = await generate(
+        input.settings,
+        [{ role: "user", text: themesCheckMessage(before, words) }],
+        themesCheckPrompt(languageName(input.settings.native), languageName(input.settings.target)),
+        keys, transport, observeUsage,
+        modelOptions("themesCheck", input.settings.model, undefined, { format: themesCheckSchemaFormat, deadlineMs: Date.now() + WRITER_DEADLINE_MS }),
+      );
+      // A check that cannot be read changes nothing.
+      try {
+        const answer = JSON.parse(checked.trim()) as { verdicts?: unknown; merges?: unknown };
+        ({ themes, general } = applyThemesCheck(before, words, answer.verdicts, answer.merges));
+      } catch {}
+    }
+    return {
+      themes: words.map((_, index) => themes.filter((theme) => theme.words.includes(index + 1)).map((theme) => theme.theme)),
+      general: words.map((_, index) => general[index + 1] ?? null),
+    };
+  }
   if (input.action === "recalled") {
     const answer = await generate(
       input.settings,

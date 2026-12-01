@@ -6,14 +6,17 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Check, X } from "lucide-react-native";
 import type { Conversation } from "../core/domain";
-import { recallRoundSize, wordsNotYetHad, type RecallWord } from "../core/recall";
+import { recallRoundSize, shuffled, wordsNotYetHad, type RecallWord } from "../core/recall";
 import { Button, Label, Sheet, c, fonts, s } from "./components";
 
-export function RecallBox({ chat, sources, wordsOf, onAdd, onChange, onDismiss }: {
+export function RecallBox({ chat, sources, wordsOf, themes = [], wordsOfTheme, onAdd, onChange, onDismiss }: {
   chat: Conversation;
   // Conversations to take words from, the most recently used first.
   sources: { id: string; title: string; words: number }[];
   wordsOf: (id: string) => RecallWord[];
+  // Themes to take words from, those with the most words first, and a theme's words.
+  themes?: { theme: string; words: number }[];
+  wordsOfTheme?: (theme: string) => RecallWord[];
   // Put these words in the round, taken from that conversation.
   onAdd: (words: RecallWord[], from: string) => void;
   onChange: (fields: { hidden?: boolean; shown?: boolean }) => void;
@@ -28,13 +31,16 @@ export function RecallBox({ chat, sources, wordsOf, onAdd, onChange, onDismiss }
   const room = recallRoundSize - left.length;
   // Only conversations with words this chat has not had yet are worth offering.
   const offered = sources.filter((source) => wordsNotYetHad(chat, wordsOf(source.id)) > 0);
+  // Themes with words this chat has not had yet.
+  const offeredThemes = wordsOfTheme ? themes.filter((item) => wordsNotYetHad(chat, wordsOfTheme(item.theme)) > 0) : [];
   const pickFrom = (id: string) => { setPicked([]); setPicking(id); };
   const choices = picking ? wordsOf(picking).filter((word) => wordsNotYetHad(chat, [word]) > 0) : [];
 
   // Where to take words from: the most recent conversation in one tap, or one
   // of the last few by name, or a hand-picked few from any of them.
-  const chooser = offered.length > 0 && (
+  const chooser = (offered.length > 0 || offeredThemes.length > 0) && (
     <View style={styles.chooser}>
+      {offered.length > 0 && <>
       <Button small primary onPress={() => { onAdd(wordsOf(offered[0].id), offered[0].id); setAdding(false); }}>
         {recall ? "More recent words" : "Practise recent words"}
       </Button>
@@ -50,10 +56,26 @@ export function RecallBox({ chat, sources, wordsOf, onAdd, onChange, onDismiss }
           </Pressable>
         </View>
       ))}
+      </>}
+      {/* Or by theme: ten of its words, taken by chance, from whichever conversations they were saved in. */}
+      {offeredThemes.length > 0 && wordsOfTheme && (
+        <>
+          <Label muted style={styles.or}>{offered.length ? "or a theme" : "Practise a theme"}</Label>
+          <View style={s.wrap}>
+            {offeredThemes.map((item) => (
+              <Pressable key={item.theme} accessibilityRole="button" accessibilityLabel={`Practise the theme ${item.theme}, ${item.words} words`}
+                onPress={() => { onAdd(shuffled(wordsOfTheme(item.theme).filter((word) => wordsNotYetHad(chat, [word]) > 0)), `theme:${item.theme}`); setAdding(false); }}
+                style={({ pressed }) => [styles.theme, pressed && { opacity: 0.6 }]}>
+                <Text style={styles.themeText}>{item.theme} <Text style={styles.themeCount}>{item.words}</Text></Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      )}
     </View>
   );
 
-  if (!recall && !offered.length) return null;
+  if (!recall && !offered.length && !offeredThemes.length) return null;
   return (
     <View style={styles.box}>
       {!recall ? chooser : (
@@ -86,7 +108,7 @@ export function RecallBox({ chat, sources, wordsOf, onAdd, onChange, onDismiss }
                 {left.length > 0 && (
                   <Button small onPress={() => onChange({ shown: !recall.shown })}>{recall.shown ? "Hide them and try again" : "Show me the ones left"}</Button>
                 )}
-                {room > 0 && offered.length > 0 && <Button small onPress={() => setAdding(!adding)}>{adding ? "Not now" : "Add more"}</Button>}
+                {room > 0 && (offered.length > 0 || offeredThemes.length > 0) && <Button small onPress={() => setAdding(!adding)}>{adding ? "Not now" : "Add more"}</Button>}
               </View>
               {adding && room > 0 && chooser}
             </ScrollView>
@@ -135,6 +157,9 @@ const styles = StyleSheet.create({
   source: { flexDirection: "row", alignItems: "center", alignSelf: "stretch", gap: 12, paddingVertical: 5 },
   sourceTitle: { color: c.ink, fontFamily: fonts.serif, fontSize: 16, lineHeight: 22, textDecorationLine: "underline" },
   link: { color: c.accentText, fontFamily: fonts.sans, fontSize: 13 },
+  theme: { borderWidth: 1, borderColor: c.line, borderRadius: 16, paddingHorizontal: 11, paddingVertical: 5, backgroundColor: c.bg },
+  themeText: { color: c.ink, fontFamily: fonts.sans, fontSize: 14, lineHeight: 19 },
+  themeCount: { color: c.muted, fontSize: 12 },
   pill: { borderWidth: 1, borderColor: c.line, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: c.bg },
   pillText: { color: c.ink, fontFamily: fonts.sans, fontSize: 15, lineHeight: 20 },
   pillPhrase: { color: c.accentText, fontFamily: fonts.serif, fontSize: 16, lineHeight: 22 },

@@ -103,6 +103,8 @@ export function commitWrites(
             ...(change.exampleChanged === false ? [] : ["example"]),
             // Named even when absent, so accepting or dismissing a suggestion removes it.
             "suggestion",
+            // And so that a more general form goes when the themes are found again without one.
+            "general",
           ]),
         ],
       },

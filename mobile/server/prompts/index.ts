@@ -25,6 +25,7 @@ import { reviewPromptV0 } from "./review.v0";
 import { reviewPromptV1 } from "./review.v1";
 import { tagsPromptV0 } from "./tags.v0";
 import { themesPromptV0 } from "./themes.v0";
+import { themesCheckPromptV0 } from "./themesCheck.v0";
 import { annotateV0 } from "./annotate.v0";
 import { annotateV1 } from "./annotate.v1";
 import { annotateV2 } from "./annotate.v2";
@@ -145,6 +146,10 @@ export const recallPrompt = recallPrompts[recallPromptVersion];
 export const themesPrompts = { v0: themesPromptV0 };
 export const themesPromptVersion: keyof typeof themesPrompts = "v0";
 export const themesPrompt = themesPrompts[themesPromptVersion];
+// The check on those themes: a second job, run on what the first made.
+export const themesCheckPrompts = { v0: themesCheckPromptV0 };
+export const themesCheckPromptVersion: keyof typeof themesCheckPrompts = "v0";
+export const themesCheckPrompt = themesCheckPrompts[themesCheckPromptVersion];
 export const tagsPrompts = { v0: tagsPromptV0 };
 export const tagsPromptVersion: keyof typeof tagsPrompts = "v0";
 export const tagsPrompt = tagsPrompts[tagsPromptVersion];
