@@ -33,3 +33,62 @@ export function readThemes(answer: unknown, count: number, existing: string[]): 
 // The numbers of the words no theme took.
 export const unthemed = (themes: Theme[], count: number) =>
   Array.from({ length: count }, (_, index) => index + 1).filter((number) => !themes.some((theme) => theme.words.includes(number)));
+
+// Themes to start a learner off with, so that the first conversations are put
+// into groups that later ones can join: subjects people talk about, and kinds
+// of word that do one job whatever the subject.
+export const seedThemes = [
+  "parenting", "children's behaviour", "feelings and coping", "family and relationships", "school and learning",
+  "work and career", "money and business", "travel and holidays", "health and the body", "home and daily life",
+  "politics and power", "war and conflict", "religion and belief", "history and the past", "change and decline",
+  "growth and progress", "rules and responsibility", "persuading and agreeing",
+  "adjectives for describing people", "verbs for how something went", "time expressions", "linking words and fillers", "quantities and degree",
+];
+
+// The second job: a check of the themes the first job made.
+export type ThemeVerdict = { theme: string; number: number; verdict: "keep" | "drop" | "move"; to: string | null; general: string | null; reason: string };
+export type ThemeMerge = { from: string; into: string; reason: string };
+export type ThemeChange = { kind: "dropped" | "moved" | "reworded" | "merged"; phrase?: string; from: string; to?: string; reason: string };
+
+// What the checker is given: each theme with its words, numbered as they were.
+export function themesCheckMessage(themes: Theme[], words: ThemedWord[]): string {
+  return JSON.stringify({ themes: themes.map((theme) => ({ theme: theme.theme, words: theme.words.map((number) => ({ number, phrase: words[number - 1].phrase, meaning: words[number - 1].meaning })) })) });
+}
+// The themes after the check, and what it changed. A word is dropped or moved
+// only on a verdict that names it in a theme it is in; a move to a theme that
+// is not there makes one; a word with no verdict stays. A more general form
+// of a phrase is kept with the word's number. A theme left empty goes.
+export function applyThemesCheck(themes: Theme[], words: ThemedWord[], verdicts: unknown, merges: unknown): { themes: Theme[]; general: Record<number, string>; changes: ThemeChange[] } {
+  const next = themes.map((theme) => ({ ...theme, words: [...theme.words] }));
+  const find = (name: unknown) => (typeof name === "string" ? next.find((theme) => plain(theme.theme) === plain(name)) : undefined);
+  const changes: ThemeChange[] = [];
+  const general: Record<number, string> = {};
+  const reasonOf = (item: any) => (typeof item?.reason === "string" ? item.reason.trim().slice(0, 200) : "");
+  for (const item of (Array.isArray(verdicts) ? verdicts : []) as any[]) {
+    const from = find(item?.theme);
+    const number = item?.number;
+    if (!from || !Number.isInteger(number) || !from.words.includes(number)) continue;
+    const phrase = words[number - 1]?.phrase ?? "";
+    if (item.verdict === "drop" || item.verdict === "move") {
+      const name = item.verdict === "move" && typeof item.to === "string" ? plain(item.to).slice(0, 60) : "";
+      if (item.verdict === "move" && (!name || name === plain(from.theme))) continue;
+      from.words = from.words.filter((had) => had !== number);
+      if (!name) { changes.push({ kind: "dropped", phrase, from: from.theme, reason: reasonOf(item) }); continue; }
+      let to = find(name);
+      if (!to) next.push((to = { theme: name, new: true, words: [] }));
+      if (!to.words.includes(number)) to.words.push(number);
+      changes.push({ kind: "moved", phrase, from: from.theme, to: to.theme, reason: reasonOf(item) });
+    } else if (typeof item.general === "string" && item.general.trim() && plain(item.general) !== plain(phrase)) {
+      general[number] = item.general.trim().slice(0, 300);
+      changes.push({ kind: "reworded", phrase, from: from.theme, to: general[number], reason: reasonOf(item) });
+    }
+  }
+  for (const item of (Array.isArray(merges) ? merges : []) as any[]) {
+    const from = find(item?.from), into = find(item?.into);
+    if (!from || !into || from === into) continue;
+    into.words = [...new Set([...into.words, ...from.words])];
+    from.words = [];
+    changes.push({ kind: "merged", from: from.theme, to: into.theme, reason: reasonOf(item) });
+  }
+  return { themes: next.filter((theme) => theme.words.length).map((theme) => ({ ...theme, words: theme.words.sort((a, b) => a - b) })), general, changes };
+}

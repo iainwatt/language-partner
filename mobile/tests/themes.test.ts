@@ -35,3 +35,45 @@ test("a conversation's saved words are put into themes that other conversations 
   assert.deepEqual(unthemed(themes, words.length), [3]);
   assert.deepEqual(readThemes("nothing", 3, []), []);
 });
+
+test("a second job checks the themes: words that do not belong are dropped or moved, and themes that say the same are merged", async () => {
+  const { applyThemesCheck, seedThemes, themesCheckMessage } = await import("../src/core/themes");
+  const { themesCheckPrompt } = await import("../server/prompts");
+  const prompt = themesCheckPrompt("English", "Русский");
+  assert.match(prompt, /would someone talking about this theme, in any conversation and not only this text, have a use for this word\?/);
+  assert.match(prompt, /An everyday expression that would turn up on any subject .+ belongs to no subject/);
+  assert.match(prompt, /Two that cover the same ground are merged into the one with the better name/);
+  // The themes a learner starts with include the kinds of word that belong to no one subject.
+  for (const theme of ["parenting", "change and decline", "time expressions", "linking words and fillers"]) assert.ok(seedThemes.includes(theme), theme);
+
+  const words = [
+    { phrase: "выбирать лагерь грамотно", meaning: "choose the camp wisely" }, { phrase: "по сей день", meaning: "to this day" },
+    { phrase: "вожатые", meaning: "counselors" }, { phrase: "ветшало", meaning: "was deteriorating" }, { phrase: "разрушалось", meaning: "was falling apart" },
+  ];
+  const themes = [
+    { theme: "parenting", new: false, words: [1] }, { theme: "soviet history", new: true, words: [2, 4] },
+    { theme: "summer camps", new: true, words: [1, 3] }, { theme: "change and decline", new: false, words: [5] }, { theme: "things falling apart", new: true, words: [4, 5] },
+  ];
+  assert.deepEqual(JSON.parse(themesCheckMessage(themes, words)).themes[1], { theme: "soviet history", words: [{ number: 2, phrase: "по сей день", meaning: "to this day" }, { number: 4, phrase: "ветшало", meaning: "was deteriorating" }] });
+  const checked = applyThemesCheck(themes, words, [
+    // A more general form of a phrase tied to the text.
+    { theme: "parenting", number: 1, verdict: "keep", to: null, general: "выбирать грамотно", reason: "the camp is this text only" },
+    // An everyday expression goes to a theme for its kind of word, which is made if it is not there.
+    { theme: "soviet history", number: 2, verdict: "move", to: "Time expressions", general: null, reason: "not about history" },
+    { theme: "soviet history", number: 4, verdict: "drop", to: null, general: null, reason: "about buildings" },
+    // A verdict on a word that is not in the theme, or a move to where it is, changes nothing.
+    { theme: "parenting", number: 3, verdict: "drop", to: null, general: null, reason: "" },
+    { theme: "summer camps", number: 3, verdict: "move", to: "summer camps", general: null, reason: "" },
+    "nonsense",
+  ], [{ from: "things falling apart", into: "change and decline", reason: "the same" }, { from: "nowhere", into: "parenting", reason: "" }]);
+  assert.deepEqual(checked.themes, [
+    { theme: "parenting", new: false, words: [1] },
+    { theme: "summer camps", new: true, words: [1, 3] },
+    { theme: "change and decline", new: false, words: [4, 5] },
+    { theme: "time expressions", new: true, words: [2] },
+  ]);
+  assert.deepEqual(checked.general, { 1: "выбирать грамотно" });
+  assert.deepEqual(checked.changes.map((change) => change.kind), ["reworded", "moved", "dropped", "merged"]);
+  // With nothing to say, the themes are as they were.
+  assert.deepEqual(applyThemesCheck(themes, words, null, null).themes, themes);
+});

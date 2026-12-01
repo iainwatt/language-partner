@@ -351,3 +351,40 @@ export const themesSchemaFormat: JsonSchemaFormat = {
     additionalProperties: false,
   },
 };
+
+// The check on a conversation's themes: a verdict on every word of every theme, and themes to merge.
+export const themesCheckSchemaFormat: JsonSchemaFormat = {
+  name: "themes_check",
+  schema: {
+    type: "object",
+    properties: {
+      verdicts: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            theme: { type: "string" },
+            number: { type: "integer" },
+            verdict: { type: "string", enum: ["keep", "drop", "move"] },
+            to: { type: ["string", "null"] },
+            general: { type: ["string", "null"] },
+            reason: { type: "string" },
+          },
+          required: ["theme", "number", "verdict", "to", "general", "reason"],
+          additionalProperties: false,
+        },
+      },
+      merges: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { from: { type: "string" }, into: { type: "string" }, reason: { type: "string" } },
+          required: ["from", "into", "reason"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["verdicts", "merges"],
+    additionalProperties: false,
+  },
+};

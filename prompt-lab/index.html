@@ -202,6 +202,22 @@ function show(index, result) {
         <td>${(word.forms ?? []).map((tag) => `<span class="tag form">${escape(tag)}</span>`).join(" ") || "<span class='tr'>–</span>"}</td></tr>`).join("")}
       </tbody></table>
       <details><summary>Exactly what the model returned</summary><pre>${escape(result.raw)}</pre></details>`;
+  } else if (result.kind === "themesCheck") {
+    const word = (item) => `<div class="hint"><b>${escape(item.phrase)}</b> <span class="tr">${escape(item.meaning)}</span>${item.general ? ` <span class="chip pass">more general: ${escape(item.general)}</span>` : ""}</div>`;
+    const list = (themes) => themes.map((theme) => `<h3>${escape(theme.theme)} <span class="chip ${theme.new ? "fail" : "pass"}">${theme.new ? "new" : "already had"}</span> <span class="tr">${theme.words.length} words</span></h3>${theme.words.map(word).join("")}`).join("");
+    const change = (item) => item.kind === "merged" ? `<b>merged</b> ${escape(item.from)} into ${escape(item.to)}`
+      : item.kind === "moved" ? `<b>moved</b> ${escape(item.phrase)}: ${escape(item.from)} → ${escape(item.to)}`
+      : item.kind === "reworded" ? `<b>more general</b> ${escape(item.phrase)} → ${escape(item.to)} <span class="tr">in ${escape(item.from)}</span>`
+      : `<b>dropped</b> ${escape(item.phrase)} from ${escape(item.from)}`;
+    const count = (kind) => result.changes.filter((item) => item.kind === kind).length;
+    out.innerHTML = `
+      <h3>After the check: ${result.themes.length} themes · ${result.count - result.left.length} of ${result.count} words in a theme</h3>
+      <h3>What the check changed: ${count("dropped")} dropped · ${count("moved")} moved · ${count("reworded")} made more general · ${count("merged")} themes merged</h3>
+      ${result.changes.length ? `<ul>${result.changes.map((item) => `<li>${change(item)}${item.reason ? ` <span class="tr">— ${escape(item.reason)}</span>` : ""}</li>`).join("")}</ul>` : "<div class='tr'>nothing</div>"}
+      ${list(result.themes)}
+      <details><summary>Before the check: ${result.before.length} themes</summary>${list(result.before)}</details>
+      <details><summary>${result.left.length} words in no theme</summary>${result.left.map(word).join("")}</details>
+      <details><summary>Exactly what the model returned, for each job</summary><pre>${escape(result.raw)}</pre></details>`;
   } else if (result.kind === "themes") {
     const word = (item) => `<div class="hint"><b>${escape(item.phrase)}</b> <span class="tr">${escape(item.meaning)}</span></div>`;
     out.innerHTML = `
