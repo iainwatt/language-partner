@@ -112,7 +112,8 @@ export type ThemeSource = { id: string; text: string };
 export type ThemeJob<T extends Held> = { text: string; entries: T[] };
 
 // How many words go in one request. A text with more is taken in parts.
-export const themeBatch = 120;
+// Sixty keeps each of the two requests well inside the time one is allowed.
+export const themeBatch = 60;
 // How many themes one word may carry.
 export const themesPerWord = 12;
 

@@ -122,30 +122,31 @@ test("the dictionary's words are put into themes a text at a time, and listed by
   const saved = entrySchema.parse({ ...word("g", "вожатые"), createdAt: "2026-12-01T00:00:00.000Z", due: "2026-12-02", interval: 1, repetitions: 0, history: [], themes: ["summer camps"], general: "вожатый" });
   assert.deepEqual([cloudEntry(saved).themes, cloudEntry(saved).general], [["summer camps"], "вожатый"]);
 
-  // The server finds the themes and then checks them, and answers word by word.
+  // The server finds the themes in one request and checks them in another, each with its own time, and the check answers word by word.
   const settings = { native: "en-US", target: "ru-RU", provider: "openai", model: "gpt-5.4", mode: "api", autoSpeak: false } as const;
-  const request = llmRequestSchema.parse({ action: "themes", settings, text: "Текст о лагерях.", words: [{ phrase: "вожатые", meaning: "counselors" }, { phrase: "по сей день", meaning: "to this day" }, { phrase: "выбирать лагерь грамотно", meaning: "choose the camp wisely" }], themes: ["parenting", "time expressions"] });
-  const answers = [
-    JSON.stringify({ themes: [{ theme: "summer camps", new: true, words: [1, 2, 3] }, { theme: "parenting", new: false, words: [3] }] }),
-    JSON.stringify({ verdicts: [{ theme: "summer camps", number: 2, verdict: "move", to: "time expressions", general: null, reason: "any subject" }, { theme: "parenting", number: 3, verdict: "keep", to: null, general: "выбирать грамотно", reason: "the camp is this text" }], merges: [] }),
-  ];
+  const words = [{ phrase: "вожатые", meaning: "counselors" }, { phrase: "по сей день", meaning: "to this day" }, { phrase: "выбирать лагерь грамотно", meaning: "choose the camp wisely" }];
   const sent: string[] = [];
-  const reply = (texts: string[]) => (async (_url: string, options: any) => {
+  const reply = (text: string) => (async (_url: string, options: any) => {
     sent.push(String(options.body));
-    const text = texts.shift() ?? "not json";
     return { ok: true, status: 200, headers: new Headers(), json: async () => ({ output_text: text, output: [{ content: [{ type: "output_text", text }] }], usage: {} }), text: async () => "" };
   }) as unknown as typeof fetch;
-  assert.deepEqual(await executeLlm(request as any, { openai: "k" }, reply([...answers])), {
+  const find = llmRequestSchema.parse({ action: "themes", settings, text: "Текст о лагерях.", words, themes: ["parenting", "time expressions"] });
+  const found: any = await executeLlm(find as any, { openai: "k" }, reply(JSON.stringify({ themes: [{ theme: "Summer Camps", new: true, words: [1, 2, 3, 9] }, { theme: "parenting", new: true, words: [3] }] })));
+  assert.deepEqual(found, { found: [{ theme: "summer camps", new: true, words: [1, 2, 3] }, { theme: "parenting", new: false, words: [3] }] });
+  assert.match(sent[0], /word_themes/);
+  const check = llmRequestSchema.parse({ action: "themesCheck", settings, words, found: found.found });
+  const verdicts = JSON.stringify({ verdicts: [{ theme: "summer camps", number: 2, verdict: "move", to: "time expressions", general: null, reason: "any subject" }, { theme: "parenting", number: 3, verdict: "keep", to: null, general: "выбирать грамотно", reason: "the camp is this text" }], merges: [] });
+  assert.deepEqual(await executeLlm(check as any, { openai: "k" }, reply(verdicts)), {
     themes: [["summer camps"], ["time expressions"], ["summer camps", "parenting"]],
     general: [null, null, "выбирать грамотно"],
   });
-  assert.equal(sent.length, 2);
-  assert.match(sent[0], /word_themes/);
   assert.match(sent[1], /themes_check/);
-  // If the check cannot be read, what was found stands; if nothing was found, every word is left with none.
-  assert.deepEqual(((await executeLlm(request as any, { openai: "k" }, reply([answers[0]]))) as any).themes, [["summer camps"], ["summer camps"], ["summer camps", "parenting"]]);
-  assert.deepEqual(await executeLlm(request as any, { openai: "k" }, reply([JSON.stringify({ themes: [] })])), { themes: [[], [], []], general: [null, null, null] });
+  // A check that cannot be read changes nothing; with nothing found there is nothing to check, and the model is not asked.
+  assert.deepEqual(((await executeLlm(check as any, { openai: "k" }, reply("not json"))) as any).themes, [["summer camps"], ["summer camps"], ["summer camps", "parenting"]]);
+  const asked = sent.length;
+  assert.deepEqual(await executeLlm(llmRequestSchema.parse({ ...check, found: [] }) as any, { openai: "k" }, reply("x")), { themes: [[], [], []], general: [null, null, null] });
+  assert.equal(sent.length, asked);
   // Words saved on their own are sent with a note that there is no text.
-  await executeLlm(llmRequestSchema.parse({ ...request, text: "" }) as any, { openai: "k" }, reply([JSON.stringify({ themes: [] })]));
+  await executeLlm(llmRequestSchema.parse({ ...find, text: "" }) as any, { openai: "k" }, reply(JSON.stringify({ themes: [] })));
   assert.match(sent.at(-1)!, /There is no text: these words were saved on their own/);
 });

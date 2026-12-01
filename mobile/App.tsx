@@ -708,14 +708,27 @@ function LanguagePartner() {
     setTheming({ done, total });
     // Themes found in one text are on offer to the next.
     let themes = knownThemes(all ? [] : data!.entries, data!.settings.themes);
+    // A text that fails is passed over and the rest go on: its words stay
+    // unlooked-at and are tried again the next time the dictionary is opened.
+    let missed = 0, running = 0, why = "";
     try {
       for (const job of jobs) {
-        const found = await findThemes(job.text, job.entries, themes, { ...settings, native: job.entries[0].native, target: job.entries[0].target });
-        themes = [...new Set([...themes, ...found.themes.flat().map(themeName)])].filter(Boolean);
-        await mutate((previous) => ({ ...previous, entries: withThemes(previous.entries, job, found, all) }));
+        try {
+          const found = await findThemes(job.text, job.entries, themes, { ...settings, native: job.entries[0].native, target: job.entries[0].target });
+          themes = [...new Set([...themes, ...found.themes.flat().map(themeName)])].filter(Boolean);
+          await mutate((previous) => ({ ...previous, entries: withThemes(previous.entries, job, found, all) }));
+          running = 0;
+        } catch (error: any) {
+          if (isPaywallError(error)) throw error;
+          missed += job.entries.length;
+          why = error.message ?? String(error);
+          // Three in a row failing is not one slow text: something is wrong, and going on would only waste requests.
+          if (++running >= 3) throw error;
+        }
         done += job.entries.length;
         setTheming({ done, total });
       }
+      if (missed) report(`Themes could not be found for ${missed} of ${total} words (${why}). They will be tried again when you next open the dictionary.`);
     } catch (error: any) {
       if (isPaywallError(error)) openPaywall();
       else report(`Finding themes stopped: ${error.message ?? String(error)}. What was done is saved.`);
