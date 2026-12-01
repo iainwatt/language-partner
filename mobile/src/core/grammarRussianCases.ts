@@ -25,6 +25,18 @@ type CaseTopic = {
   // The only kind of mistake to correct in this session.
   mistake: string;
   order: number;
+  // For a lesson that is not on a case: the forms it opens with in place of a
+  // case's endings, under their own heading, and the heading of what follows.
+  forms?: { heading: string; lines: string[] };
+  usesHeading?: string;
+  // What the learner is asked to do with each item, in a line. A lesson on a
+  // case is asked to put the words into that case.
+  instruction?: string;
+  // What the items should vary between them, for their writer. A lesson on a
+  // case mixes genders, number and adjectives.
+  mix?: string;
+  // What a written item looks like. A lesson on a case has its case's examples.
+  examples?: string[];
 };
 
 // The endings of each case, a line each for masculine and neuter, feminine,
@@ -45,6 +57,9 @@ export function endingsFor(id: string): string[] | undefined {
 // The opening of a session, laid out as the learner sees it: the endings, a
 // line of space, then the uses or points of the session, a line each.
 function reminder(topic: CaseTopic): string {
+  // Every lesson opens the same way: the forms of the grammar point, a line of
+  // space, then where it is used, with examples.
+  if (topic.forms) return [topic.forms.heading, ...topic.forms.lines, "", topic.usesHeading ?? "Use Cases", ...topic.reference].join("\n");
   const forms = endingsFor(topic.id);
   if (!forms) return ["Case Endings", ...topic.reference].join("\n");
   // Every session of a case opens with the same table; one on the singular or
@@ -85,9 +100,17 @@ const examples: Record<string, string[]> = {
   ],
 };
 
+// What the learner is asked to do with each item, and what the items vary.
+const caseOf = (topic: CaseTopic) => topic.id.split("-")[0];
+export const instructionFor = (topic: CaseTopic) => topic.instruction ?? `Put the words in brackets into the ${caseOf(topic)} case.`;
+const mixFor = (topic: CaseTopic) => topic.mix ?? "a mixture of masculine, feminine, neuter and plural nouns, most of them with an adjective, and some pronouns";
+
 function prompt(topic: CaseTopic): string {
   return `WHAT THIS SESSION DRILLS
 ${topic.point}
+
+WHAT THE LEARNER IS ASKED TO DO
+${instructionFor(topic)}
 
 REMINDER, TO SHOW AS IT IS WRITTEN
 ${reminder(topic)}
@@ -95,14 +118,151 @@ ${reminder(topic)}
 DRILLS, EASIEST FIRST
 ${topic.drills.map((drill, index) => `${index + 1}. ${drill.name}. ${drill.how}\nItem: ${drill.item}\nAnswer: ${drill.answer}`).join("\n")}
 
+MIX OF ITEMS
+${mixFor(topic)}
+
 EXAMPLES OF AN ITEM
-${examples[topic.id.split("-")[0]].join("\n")}
+${(topic.examples ?? examples[caseOf(topic)]).join("\n")}
 
 THE ONLY MISTAKE TO CORRECT
 ${topic.mistake}`;
 }
 
 const topics: CaseTopic[] = [
+  {
+    id: "past-events",
+    title: "Past Tense",
+    description: "Practise forming the past tense and making it agree with the gender and number of its subject.",
+    reminder: "",
+    point: "Forming the past tense: the right ending for the gender and number of the subject, on ordinary, reflexive and irregular verbs.",
+    forms: { heading: "Past Tense Endings (stem + ending)", lines: ["m: -л: работал", "f: -ла: работала", "n: -ло: работало", "pl: -ли: работали", "reflexive: -лся, -лась, -лось, -лись"] },
+    reference: [
+      "Agrees with the subject, not the person: я работал, я работала (I worked: a man, a woman)",
+      "вы is always plural: вы работали (you worked)",
+      "Reflexive verbs: она училась (she studied)",
+      "No -л in the masculine: мог, могла (could)",
+      "идти: шёл, шла, шли (went)",
+    ],
+    drills: [
+      { name: "Masculine and feminine", how: "Give a verb and a person.", item: "Работать, она. Что она делала вчера?", answer: "Вчера она работала." },
+      { name: "Neuter and plural", how: "Give a verb and a neuter or plural subject.", item: "Начаться, собрание. Когда началось собрание?", answer: "Собрание началось в девять." },
+      { name: "Reflexive verbs", how: "Give a reflexive verb and a person.", item: "Встретиться, мы. Где вы встретились?", answer: "Мы встретились в центре." },
+      { name: "Irregular stems", how: "мочь, нести, идти and their like.", item: "Мочь, он. Почему он не пришёл?", answer: "Он не мог прийти." },
+    ],
+    mistake: "A past-tense form that does not agree with its subject in gender or number, or a wrong past stem.",
+    instruction: "Put the verb in brackets into the past tense.",
+    mix: "a mixture of masculine, feminine, neuter and plural subjects, some with я or ты where the sentence makes plain whether a man or a woman is meant, with reflexive verbs and a few verbs whose past stem is irregular",
+    examples: [
+      "Вчера моя сестра (работать) до вечера. → Вчера моя сестра работала до вечера.",
+      "Мы (встретиться) в центре города. → Мы встретились в центре города.",
+      "Он не (мочь) прийти на собрание. → Он не мог прийти на собрание.",
+    ],
+    order: 10,
+  },
+  {
+    id: "plans-intentions",
+    title: "Future Tense",
+    description: "Practise both ways of forming the future: буду with an infinitive, and the perfective verb on its own.",
+    reminder: "",
+    point: "Forming the future: буду + infinitive for an imperfective verb, and the conjugated verb alone for a perfective one.",
+    forms: { heading: "Future Tense Forms", lines: ["imperfective: буду, будешь, будет, будем, будете, будут + infinitive", "perfective: прочитаю, прочитаешь, прочитает, прочитаем, прочитаете, прочитают", "perfective, -ить verbs: позвоню, позвонишь, позвонит, позвоним, позвоните, позвонят"] },
+    reference: [
+      "Ongoing or repeated: Завтра я буду работать весь день (I'll be working all day tomorrow)",
+      "One finished result: Завтра я напишу письмо (I'll write the letter tomorrow)",
+      "Never буду with a perfective verb: буду читать, but прочитаю",
+      "Irregular: дам, дашь, даст (will give); смогу, сможешь (will be able)",
+    ],
+    drills: [
+      { name: "буду + infinitive", how: "Give an imperfective verb and a person.", item: "Работать, я. Что вы будете делать завтра?", answer: "Завтра я буду работать." },
+      { name: "Perfective, я and ты", how: "Give a perfective verb.", item: "Написать, я. Когда вы напишете письмо?", answer: "Я напишу письмо завтра." },
+      { name: "Perfective, other persons", how: "Give a perfective verb and a person.", item: "Позвонить, они. Когда они позвонят?", answer: "Они позвонят вечером." },
+      { name: "Both kinds", how: "Give a verb of either kind.", item: "Прочитать, она. Когда она прочитает книгу?", answer: "Она прочитает книгу на этой неделе." },
+    ],
+    mistake: "буду with a perfective verb, a wrong form of быть, or a wrong ending on a perfective future.",
+    instruction: "Put the verb in brackets into the future.",
+    mix: "a mixture of all six persons, about half the verbs imperfective (so буду + infinitive) and half perfective (so the verb alone), each verb given in the brackets as the infinitive of the aspect the sentence needs",
+    examples: [
+      "Завтра я (работать) весь день. → Завтра я буду работать весь день.",
+      "Мы (позвонить) тебе вечером. → Мы позвоним тебе вечером.",
+      "Она (написать) отчёт к пятнице. → Она напишет отчёт к пятнице.",
+    ],
+    order: 20,
+  },
+  {
+    id: "verb-aspects",
+    title: "Verb Aspects (Perfective/Imperfective)",
+    description: "Practise choosing between the imperfective and the perfective verb of a pair, by what the sentence says.",
+    reminder: "",
+    point: "Choosing the aspect a sentence needs: imperfective for a process or something repeated, perfective for one finished action.",
+    forms: { heading: "The Two Aspects", lines: ["imperfective: a process, or something repeated: читать, делать, решать", "perfective: one finished action, with its result: прочитать, сделать, решить", "pairs: писать/написать, говорить/сказать, брать/взять, покупать/купить"] },
+    reference: [
+      "For how long: Я читал два часа (I read for two hours)",
+      "How often: Я часто плаваю (I often swim)",
+      "One finished action: Я прочитал книгу (I finished the book)",
+      "One after another: Он встал, оделся и ушёл (he got up, dressed and left)",
+      "After начать, кончить, продолжать: начал читать (began to read)",
+      "A perfective verb has no present: прочитаю (I will read it)",
+    ],
+    drills: [
+      { name: "For how long, and how often", how: "Give a pair of verbs and a length of time or a frequency.", item: "Читать, прочитать: два часа. Что вы делали вчера вечером?", answer: "Вчера вечером я два часа читал." },
+      { name: "One finished action", how: "Give a pair of verbs and a result.", item: "Писать, написать: письмо, уже. Что вы сделали?", answer: "Я уже написал письмо." },
+      { name: "One after another", how: "Give two or three pairs for a sequence of actions.", item: "Вставать, встать; уходить, уйти. Что он сделал утром?", answer: "Он встал и ушёл." },
+      { name: "Past and future together", how: "Give a pair and a time.", item: "Покупать, купить: завтра. Когда вы купите билеты?", answer: "Я куплю билеты завтра." },
+    ],
+    mistake: "The wrong aspect for what the sentence says, or a wrong form of the verb chosen.",
+    instruction: "Choose the right verb of the pair and put it in the right form.",
+    mix: "the two verbs of an aspect pair in the brackets each time, the imperfective first with a space between them, in a mixture of past and future, with a word in the sentence (часто, каждый день, два часа, уже, вчера, наконец) that makes the choice plain; some sentences have two verbs to choose",
+    examples: [
+      "Я (плавать поплавать) сегодня утром, но я нечасто (плавать поплавать). → Я поплавал сегодня утром, но я нечасто плаваю.",
+      "Вчера она два часа (писать написать) письмо. → Вчера она два часа писала письмо.",
+      "Он наконец (решать решить) эту задачу. → Он наконец решил эту задачу.",
+    ],
+    order: 30,
+  },
+  {
+    id: "instrumental-singular",
+    title: "Instrumental Case (Singular)",
+    description: "Practise singular instrumental endings on nouns and the adjectives with them.",
+    reminder: "",
+    point: "Putting one person or thing into the instrumental singular: the ending of the noun, and of the adjective with it.",
+    reference: [
+      "M/N hard → -ом; soft, or unstressed after ж, ч, ш, щ, ц → -ем: братом, музеем, учителем.",
+      "F -а → -ой; -я → -ей; -ь → -ью: мамой, неделей, дверью.",
+      "Adjectives: M/N -ым/-им; F -ой/-ей: с новым другом, с русской подругой.",
+      "Pronouns after a preposition: с ним, с ней.",
+    ],
+    drills: [
+      { name: "Hard masculine and neuter", how: "Name a person or thing after с.", item: "Брат. С кем вы живёте?", answer: "Я живу с братом." },
+      { name: "Soft masculine and neuter", how: "Name a person or thing ending in a soft sign or -й.", item: "Учитель. С кем вы говорили?", answer: "Я говорил с учителем." },
+      { name: "Feminine", how: "Name a feminine noun in -а, -я or a soft sign.", item: "Ручка. Чем вы пишете?", answer: "Я пишу ручкой." },
+      { name: "Adjective and noun", how: "Name an adjective and a noun.", item: "Новый друг. С кем вы ходили в кино?", answer: "Я ходил в кино с новым другом." },
+    ],
+    mistake: "A wrong instrumental singular ending on a noun or adjective.",
+    mix: "a mixture of masculine, feminine and neuter nouns, hard and soft, all singular, most of them with an adjective, and some pronouns",
+    order: 40,
+  },
+  {
+    id: "instrumental-plural",
+    title: "Instrumental Case (Plural)",
+    description: "Practise plural instrumental endings on nouns and the adjectives with them.",
+    reminder: "",
+    point: "Putting people or things into the instrumental plural: -ами or -ями on the noun, -ыми or -ими on the adjective.",
+    reference: [
+      "Nouns → -ами; soft → -ями: столами, книгами, музеями, неделями.",
+      "Irregular: людьми, детьми, друзьями, братьями.",
+      "Adjectives → -ыми/-ими: с новыми друзьями, с русскими книгами.",
+      "Pronouns after a preposition: с нами, с вами, с ними.",
+    ],
+    drills: [
+      { name: "-ами", how: "Name a hard plural noun after с.", item: "Студенты. С кем вы работаете?", answer: "Я работаю со студентами." },
+      { name: "-ями", how: "Name a soft plural noun.", item: "Учителя. С кем вы говорили?", answer: "Я говорил с учителями." },
+      { name: "Irregular plurals", how: "люди, дети, друзья, братья.", item: "Дети. С кем вы гуляете?", answer: "Я гуляю с детьми." },
+      { name: "Adjective and noun", how: "Name an adjective and a plural noun.", item: "Новые друзья. С кем вы ездили на море?", answer: "Я ездил на море с новыми друзьями." },
+    ],
+    mistake: "A wrong instrumental plural ending on a noun or adjective.",
+    mix: "plural nouns of all three genders, hard and soft, with the irregular plurals among them, most with an adjective, and some pronouns",
+    order: 50,
+  },
   {
     id: "instrumental-uses",
     title: "Instrumental Case (Key Situations)",

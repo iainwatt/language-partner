@@ -97,40 +97,40 @@ test("Russian has the complete language-specific grammar curriculum", () => {
   // Each has an id of its own, and they come in the order given.
   assert.equal(new Set(topics.map(({ id }) => id)).size, topics.length);
   assert.deepEqual(topics.map(({ order }) => order), [...topics.map(({ order }) => order)].sort((a, b) => a - b));
-  // The older topics are conversation lessons with these sections; the case topics are drills.
-  for (const topic of topics.filter(({ point }) => !point)) {
-    assert.ok(topic.reminder.length > 0);
-    assert.ok(topic.reminder.length <= 2000);
-    assert.match(topic.prompt, /LESSON GOAL AND SCOPE/);
-    assert.match(topic.prompt, /LEARNER CONTEXT/);
-    assert.match(topic.prompt, /FIRST ASSISTANT TURN — COMPACT REFERENCE/);
-    assert.match(topic.prompt, /INITIAL EXERCISE EXAMPLES/);
-    assert.match(topic.prompt, /PRACTICE FLOW/);
-    assert.match(topic.prompt, /EXERCISE VARIATIONS/);
-    assert.match(topic.prompt, /CORRECTION GUIDE/);
-    assert.match(topic.prompt, /PROMPTING GUIDE/);
-    assert.doesNotMatch(topic.prompt, /Exercise \(Русский\):|English:/);
-    assert.ok(topic.prompt.length <= 10000);
+  // Every Russian lesson follows the one formula: it is a drill, with the grammar point, where it is used, and what the learner is asked to do.
+  for (const topic of topics) {
+    assert.ok(topic.point, topic.id);
+    const [forms, uses] = topic.reminder.split("\n\n");
+    assert.ok(forms.split("\n").length >= 3 && uses.split("\n").length >= 2, topic.id);
+    assert.match(topic.prompt, /\n\nWHAT THE LEARNER IS ASKED TO DO\n.+\n\nREMINDER, TO SHOW AS IT IS WRITTEN\n/, topic.id);
+    assert.match(topic.prompt, /\n\nMIX OF ITEMS\n.+\n\nEXAMPLES OF AN ITEM\n.+ → .+/, topic.id);
+    assert.ok(topic.prompt.length <= 2800, topic.id);
   }
-  assert.match(topics[0].prompt, /do not change for first, second or third person/i);
-  assert.match(topics[1].prompt, /буду\/будешь\/будет\/будем\/будете\/будут/);
-  assert.match(topics[1].reminder, /Imperfective: conjugated быть/i);
-  assert.match(topics[1].reminder, /я буду читать · ты будешь читать/);
-  assert.match(topics[1].prompt, /Show an English reminder/i);
-  assert.match(topics[2].prompt, /process or repetition/i);
-  assert.match(topics[2].prompt, /supported free conversation/i);
-  assert.match(topics[2].prompt, /Supply 6–8 aspect pairs/i);
-  assert.match(topics[2].prompt, /Do not limit verb choices to an A2–B1 vocabulary list/i);
-  assert.match(topics[2].prompt, /relatively common Russian verbs from a broad range/i);
-  assert.match(topics[2].prompt, /Negation of Process or Habit/i);
-  assert.match(topics[2].prompt, /English translation directly on the next line/i);
-  assert.doesNotMatch(topics[2].prompt, /Закончите два предложения|___/);
-  assert.match(topics[3].prompt, /F -а\/-я → -ой\/-ей/);
-  assert.match(topics[4].prompt, /Most plural nouns → -ами\/-ями/);
+  const lesson = (id: string) => topics.find((topic) => topic.id === id)!;
+  // The lessons that were conversations before are drills of the same kind now.
+  assert.match(lesson("past-events").reminder, /^Past Tense Endings \(stem \+ ending\)\nm: -л: работал\nf: -ла: работала\n[\s\S]+\n\nUse Cases\nAgrees with the subject, not the person/);
+  assert.match(lesson("past-events").prompt, /WHAT THE LEARNER IS ASKED TO DO\nPut the verb in brackets into the past tense\./);
+  assert.match(lesson("plans-intentions").reminder, /^Future Tense Forms\nimperfective: буду, будешь, будет, будем, будете, будут \+ infinitive\n/);
+  assert.match(lesson("plans-intentions").reminder, /Never буду with a perfective verb/);
+  // For the aspects the learner chooses between the two verbs of a pair, both in the brackets.
+  assert.match(lesson("verb-aspects").prompt, /WHAT THE LEARNER IS ASKED TO DO\nChoose the right verb of the pair and put it in the right form\./);
+  assert.match(lesson("verb-aspects").prompt, /Я \(плавать поплавать\) сегодня утром, но я нечасто \(плавать поплавать\)\. → Я поплавал сегодня утром, но я нечасто плаваю\./);
+  // The instrumental singular and plural open with the same table of endings as every other session on a case.
+  for (const id of ["instrumental-singular", "instrumental-plural"]) assert.equal(lesson(id).reminder.split("\n\n")[0], lesson("instrumental-uses").reminder.split("\n\n")[0]);
+  assert.match(lesson("instrumental-plural").reminder, /\n\nNotes\nNouns → -ами; soft → -ями/);
 });
 
+// A lesson of the older kind, run as a conversation and not as a drill.
+const oldLesson = {
+  id: "custom-lesson", language: "ru-RU", title: "Past Tense", description: "Practise the past tense.",
+  reminder: "он работал · она работала.",
+  prompt: "LESSON GOAL AND SCOPE\nBuild fluency in past-tense verb formation.\n\nFIRST ASSISTANT TURN — COMPACT REFERENCE\nShow a small reminder.",
+  order: 5,
+};
+
 test("grammar lesson data is validated and included in the model instruction", async () => {
-  const grammar = bundledGrammarTopics("ru-RU")[0];
+  // A lesson that is not a drill: one added in the cloud, say, with no point of its own.
+  const grammar = oldLesson;
   const settings = {
     ...initialSnapshot(false).settings,
     mode: "api" as const,
@@ -166,7 +166,6 @@ test("grammar lesson data is validated and included in the model instruction", a
   assert.deepEqual(result, { text: "Хорошо." });
   assert.match(body.instructions, /focused grammar lesson/i);
   assert.match(body.instructions, /curriculum's reminder field/i);
-  assert.match(body.instructions, /choose or adapt one/i);
   assert.match(body.instructions, /follow that order exactly/i);
   assert.match(body.instructions, /without colour or formatting markers/i);
   assert.match(body.instructions, /rule explanations must be in English/i);
@@ -197,7 +196,7 @@ test("translations default to on only across writing systems, and the learner's 
 
   const instruction = async (settings: typeof base & { translateReplies?: Record<string, boolean> }) => {
     const request = llmRequestSchema.parse({
-      action: "generate", settings, grammar: bundledGrammarTopics(settings.target)[0],
+      action: "generate", settings, grammar: settings.target === "ru-RU" ? oldLesson : bundledGrammarTopics(settings.target)[0],
       messages: [{ id: "m", role: "user", text: "Hola", final: true, createdAt: "2026-09-18T10:00:00.000Z" }],
     });
     if (request.action !== "generate") throw new Error("Expected generate request");
@@ -218,8 +217,8 @@ test("the Russian case topics are drills that say exactly what they practise", a
   const { chatInstruction, llmRequestSchema } = await import("../server/llm");
   const { grammarPracticeSchema } = await import("../src/core/grammar");
   const topics = bundledGrammarTopics("ru-RU");
-  const cases = topics.filter(({ id }) => /^(dative|genitive|prepositional|accusative)-|^instrumental-uses$/.test(id));
-  assert.equal(cases.length, 20);
+  const cases = topics.filter(({ id }) => /^(dative|genitive|prepositional|accusative|instrumental)-/.test(id));
+  assert.equal(cases.length, 22);
   for (const topic of cases) {
     // A short card: a few lines, never a page.
     assert.ok(topic.reminder.split("\n").length <= 15, topic.id);
@@ -248,15 +247,16 @@ test("the Russian case topics are drills that say exactly what they practise", a
     // An item is something to answer aloud, never a sentence with a gap.
     assert.doesNotMatch(topic.prompt, /_{2,}|\.\.\.|…/, topic.id);
     assert.match(topic.prompt, /THE ONLY MISTAKE TO CORRECT\n.+/, topic.id);
-    assert.ok(topic.prompt.length <= 2600, topic.id);
+    assert.ok(topic.prompt.length <= 2800, topic.id);
   }
   // The drills that came with the app are used whatever copy of them the cloud holds; other topics are the cloud's.
   const { withBundledDrills } = await import("../src/core/grammar");
-  const cloud = [{ ...topics.find((topic) => topic.id === "genitive-uses")!, reminder: "An old card." }, { ...topics[0], title: "From the cloud" }];
+  const cloud = [{ ...topics.find((topic) => topic.id === "genitive-uses")!, reminder: "An old card." }, { ...topics[0], title: "An old copy from the cloud" }, oldLesson as any];
   const merged = withBundledDrills(cloud, topics);
   assert.equal(merged.find((topic) => topic.id === "genitive-uses")!.reminder.startsWith("Case Endings"), true);
-  assert.equal(merged.find((topic) => topic.id === topics[0].id)!.title, "From the cloud");
-  assert.equal(merged.filter((topic) => topic.point).length, 20);
+  assert.equal(merged.find((topic) => topic.id === topics[0].id)!.title, "Past Tense");
+  assert.equal(merged.find((topic) => topic.id === "custom-lesson")!.reminder, "он работал · она работала.");
+  assert.equal(merged.filter((topic) => topic.point).length, 25);
   const prompt = (id: string) => topics.find((topic) => topic.id === id)!.prompt;
   // The verbs of motion topics hold what the ticket listed for each case.
   for (const part of ["к врачу", "к дому", "подойти к окну", "прийти в офис"]) assert.ok(prompt("dative-motion").includes(part), part);
@@ -298,7 +298,7 @@ test("the Russian case topics are drills that say exactly what they practise", a
   assert.match(chatOff, /<its translation in English>/);
   assert.doesNotMatch(chatOff, /TRANSLATIONS OFF/);
   // The older lessons keep their own way of running, on the same base prompt.
-  const older = lesson({}, topics[0]);
+  const older = lesson({}, oldLesson as any);
   assert.match(older, /Correct only the exact thing this session is practising/);
   assert.match(older, /This is a focused grammar lesson/);
   assert.doesNotMatch(older, /This is a grammar drill|NOTE:/);

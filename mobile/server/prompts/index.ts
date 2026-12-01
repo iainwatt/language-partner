@@ -10,6 +10,7 @@ import { chatPromptV8 } from "./chat.v8";
 import { drillPromptV0 } from "./drill.v0";
 import { recallPromptV0 } from "./recall.v0";
 import { drillPromptV1 } from "./drill.v1";
+import { drillPromptV2 } from "./drill.v2";
 import { grammarPromptV0 } from "./grammar.v0";
 import { scriptPromptV1 } from "./script.v1";
 import { scriptPromptV2 } from "./script.v2";
@@ -135,8 +136,8 @@ export const reviewPrompt = reviewPrompts[reviewPromptVersion];
 
 // What each saved word is and the form it is in, as tags from a fixed list.
 // The writer of a grammar drill's items.
-export const drillPrompts = { v0: drillPromptV0, v1: drillPromptV1 };
-export const drillPromptVersion: keyof typeof drillPrompts = "v1";
+export const drillPrompts = { v0: drillPromptV0, v1: drillPromptV1, v2: drillPromptV2 };
+export const drillPromptVersion: keyof typeof drillPrompts = "v2";
 export const drillPrompt = drillPrompts[drillPromptVersion];
 // Which of some phrases a learner used in what they said.
 export const recallPrompts = { v0: recallPromptV0 };

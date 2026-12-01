@@ -25,6 +25,8 @@ export const drillLow = 3;
 
 const drillsHeading = "DRILLS, EASIEST FIRST";
 const examplesHeading = "EXAMPLES OF AN ITEM";
+const mixHeading = "MIX OF ITEMS";
+const instructionHeading = "WHAT THE LEARNER IS ASKED TO DO";
 
 // The lesson as the writer of the items is given it: the kinds of item, but
 // not the single cue each kind had when the coach made the items up itself.
@@ -38,7 +40,13 @@ export function lessonForWriter(prompt: string): string {
 // The lesson as the coach is given it once the items are written: what the
 // session drills, the reminder and the one mistake to correct.
 export function lessonForCoach(prompt: string): string {
-  return prompt.split(/\n\n(?=[A-Z][A-Z ,]+\n)/).filter((part) => !part.startsWith(drillsHeading) && !part.startsWith(examplesHeading)).join("\n\n");
+  return prompt.split(/\n\n(?=[A-Z][A-Z ,]+\n)/).filter((part) => !part.startsWith(drillsHeading) && !part.startsWith(examplesHeading) && !part.startsWith(mixHeading)).join("\n\n");
+}
+// What the lesson asks the learner to do with each item, in a line: shown
+// above the first item of a session. Empty for a lesson that does not say.
+export function instructionOf(prompt: string): string {
+  const part = prompt.split(/\n\n(?=[A-Z][A-Z ,]+\n)/).find((section) => section.startsWith(`${instructionHeading}\n`));
+  return part ? part.slice(instructionHeading.length + 1).trim().split("\n")[0] : "";
 }
 // The lesson as the coach is given it when no items could be written and it
 // makes them up as it goes: without the examples of a written item.
@@ -71,11 +79,14 @@ export function soundItems(written: unknown, unchangedAllowed = false): DrillIte
 // since the item before, then the sentence, and under it the translation
 // unless the learner has turned that off. It is one block with no empty line
 // in it, set off from the coach's words by one: that is how it is found again.
-export function itemBlock(item: DrillItem, before: DrillItem | undefined, help: boolean): string {
+export function itemBlock(item: DrillItem, before: DrillItem | undefined, help: boolean, instruction = ""): string {
   return [
+    // What the learner is to do, above the first item of a session.
+    ...(instruction ? [instruction] : []),
     ...(item.use && item.use !== before?.use ? [item.use] : []),
     item.sentence,
-    ...(help && item.translation ? [item.translation] : []),
+    // The translation is in brackets, to set it apart from the sentence to say.
+    ...(help && item.translation ? [`(${item.translation.replace(/^\((.*)\)$/s, "$1")})`] : []),
   ].join("\n");
 }
 
@@ -93,12 +104,15 @@ export function itemStart(text: string): number {
 // through the dictionary; a list with no tags at all (one exported before
 // tagging) is taken as it is.
 const caseTags = ["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"];
+const verbLessons = ["past-events", "plans-intentions", "verb-aspects"];
 export function wordsForDrill(entries: { phrase: string; meaning: string; tags?: string[] }[], topicId = "", limit = 40): { phrase: string; meaning: string }[] {
   const plain = (entry: { phrase: string; meaning: string }) => ({ phrase: entry.phrase.trim(), meaning: entry.meaning.trim() });
   const inCase = entries.filter((entry) => caseTags.includes(topicId.split("-")[0]) && entry.tags?.includes(topicId.split("-")[0]));
   if (inCase.length) return inCase.slice(0, 100).map(plain);
   const tagged = entries.some((entry) => entry.tags?.length);
-  const fit = entries.filter((entry) => entry.phrase.trim().split(/\s+/).length <= 4 && (!tagged || entry.tags?.some((tag) => tag === "noun" || tag === "adjective")));
+  // A lesson on verbs is given the learner's verbs; any other, their nouns and adjectives.
+  const kinds = verbLessons.includes(topicId) ? ["verb"] : ["noun", "adjective"];
+  const fit = entries.filter((entry) => entry.phrase.trim().split(/\s+/).length <= 4 && (!tagged || entry.tags?.some((tag) => kinds.includes(tag))));
   return fit
     .filter((_, index) => fit.length <= limit || Math.floor((index * limit) / fit.length) !== Math.floor(((index - 1) * limit) / fit.length))
     .map(plain);

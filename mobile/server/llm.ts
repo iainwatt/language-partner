@@ -18,7 +18,7 @@ import { transcriptLimit, videoPracticeSchema } from "../src/core/videos";
 import { bundledGrammarTopics, grammarPracticeSchema } from "../src/core/grammar";
 import { allTags, knownTags, type Tag } from "../src/core/tags";
 import { applyThemesCheck, readThemes, themeBatch, themesCheckMessage, themesMessage } from "../src/core/themes";
-import { drillBatch, drillItemSchema, itemBlock, lessonForCoach, lessonForWriter, lessonWithoutExamples, soundItems } from "../src/core/drills";
+import { drillBatch, drillItemSchema, instructionOf, itemBlock, lessonForCoach, lessonForWriter, lessonWithoutExamples, soundItems } from "../src/core/drills";
 import {
   annotatePrompt,
   annotatePrompts,
@@ -743,7 +743,7 @@ export async function executeLlm(
     // A drill whose items are written opens with its reminder and its first
     // item, both exactly as they are written: nothing is asked of the model.
     if (input.grammar?.point && input.drill?.next && !input.messages.some((message) => message.role === "assistant"))
-      return { text: `${input.grammar.reminder}\n\n${itemBlock(input.drill.next, undefined, input.settings.grammarHelp !== false)}`, question: input.drill.next.number };
+      return { text: `${input.grammar.reminder}\n\n${itemBlock(input.drill.next, undefined, input.settings.grammarHelp !== false, instructionOf(input.grammar.prompt))}`, question: input.drill.next.number };
     const instruction = chatInstruction(input);
     // A drill whose items are written already: the coach names the item to give next.
     const prepared = input.grammar?.point ? input.drill : undefined;

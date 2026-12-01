@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { itemBlock, lessonForCoach, lessonForWriter, lessonWithoutExamples, soundItems, usesWord, wordsForDrill } from "../src/core/drills";
+import { instructionOf, itemBlock, lessonForCoach, lessonForWriter, lessonWithoutExamples, soundItems, usesWord, wordsForDrill } from "../src/core/drills";
 import { bundledGrammarTopics, grammarPracticeSchema } from "../src/core/grammar";
 import { spokenMessage } from "../src/core/speechText";
 import { chatInstruction, executeLlm, llmRequestSchema } from "../server/llm";
@@ -17,9 +17,12 @@ const answering = (text: string) => async () => Response.json({ output: [{ conte
 test("a drill's items are written for it: sentences with the words to change in brackets", async () => {
   // The writer is told the aim and the form of an item, and is given the lesson without the cues the coach once used.
   const prompt = drillPrompt("English", "Русский", 20);
-  assert.match(prompt, /many chances to put nouns and adjectives into the right form/);
+  assert.match(prompt, /many chances to produce the forms the lesson practises/);
   assert.match(prompt, /with the words to change in brackets in their dictionary form/);
-  assert.match(prompt, /a mixture of masculine, feminine, neuter and plural nouns, most of them with an adjective/);
+  // What the items vary between them comes from the lesson, which for a case is genders, number and adjectives.
+  assert.match(prompt, /vary the items as the lesson's "MIX OF ITEMS" says/);
+  assert.match(lessonForWriter(topic.prompt), /MIX OF ITEMS\na mixture of masculine, feminine, neuter and plural nouns, most of them with an adjective, and some pronouns\n/);
+  assert.match(lessonForWriter(topic.prompt), /WHAT THE LEARNER IS ASKED TO DO\nPut the words in brackets into the instrumental case\.\n/);
   const forWriter = lessonForWriter(topic.prompt);
   assert.doesNotMatch(forWriter, /^(Item|Answer): /m);
   assert.match(forWriter, /KINDS OF ITEM, IN ORDER\n1\. With someone\n2\. Tool\n3\. Being and becoming\n4\. Verbs\n5\. Place\n/);
@@ -27,7 +30,7 @@ test("a drill's items are written for it: sentences with the words to change in 
   assert.match(forWriter, /Важно общаться с \(местное население\)/);
   // The coach is given neither the kinds of item nor the examples once the items are written.
   const forCoach = lessonForCoach(topic.prompt);
-  assert.doesNotMatch(forCoach, /DRILLS, EASIEST FIRST|EXAMPLES OF AN ITEM|Item: /);
+  assert.doesNotMatch(forCoach, /DRILLS, EASIEST FIRST|EXAMPLES OF AN ITEM|MIX OF ITEMS|Item: /);
   assert.match(forCoach, /REMINDER, TO SHOW AS IT IS WRITTEN\nCase Endings \(noun, adjective\)\n[\s\S]+\n\nUse Cases\n[\s\S]+THE ONLY MISTAKE TO CORRECT/);
   assert.match(lessonWithoutExamples(topic.prompt), /DRILLS, EASIEST FIRST/);
   assert.doesNotMatch(lessonWithoutExamples(topic.prompt), /EXAMPLES OF AN ITEM/);
@@ -53,8 +56,13 @@ test("a drill's items are written for it: sentences with the words to change in 
 
 test("the coach of a drill marks the answer and names the next item, which is shown as it was written", async () => {
   // What the learner sees: what the item practises when that changes, the answer in brackets, the translation unless it is off.
-  assert.equal(itemBlock(friend, undefined, true), "With: с + instrumental\nЯ хожу в кино с (старый друг).\nI go to the cinema with an old friend.");
-  assert.equal(itemBlock(guys, friend, true), "Ты учился с (эти ребята).\nYou studied with these guys.");
+  // The translation is in brackets under the sentence; what the learner is to do stands above the first item.
+  assert.equal(itemBlock(friend, undefined, true), "With: с + instrumental\nЯ хожу в кино с (старый друг).\n(I go to the cinema with an old friend.)");
+  assert.equal(itemBlock(guys, friend, true), "Ты учился с (эти ребята).\n(You studied with these guys.)");
+  assert.equal(itemBlock({ ...guys, translation: "(You studied with these guys.)" }, friend, true), "Ты учился с (эти ребята).\n(You studied with these guys.)");
+  assert.equal(itemBlock(friend, undefined, true, "Put the words in brackets into the instrumental case."), "Put the words in brackets into the instrumental case.\nWith: с + instrumental\nЯ хожу в кино с (старый друг).\n(I go to the cinema with an old friend.)");
+  assert.equal(instructionOf(topic.prompt), "Put the words in brackets into the instrumental case.");
+  assert.equal(instructionOf("An old lesson."), "");
   assert.equal(itemBlock(pen, guys, false), "Tool\nОна пишет (красная ручка).");
 
   const request = (messages: object[], drill: object, extra: object = {}) => llmRequestSchema.parse({ action: "generate", settings: { ...settings, ...extra }, messages, grammar: grammarPracticeSchema.parse(topic), drill });
@@ -67,14 +75,14 @@ test("the coach of a drill marks the answer and names the next item, which is sh
   // the model is not asked. The reminder is the server's own, whatever copy of the lesson the app sent.
   const stale = llmRequestSchema.parse({ ...opening, grammar: { ...(opening as any).grammar, reminder: "An old card.", prompt: "An old lesson." } });
   const opened: any = await executeLlm(stale as any, { openai: "test-secret" }, async () => { throw new Error("The model was asked."); });
-  assert.equal(opened.text, `${topic.reminder}\n\n${itemBlock(friend, undefined, true)}`);
+  assert.equal(opened.text, `${topic.reminder}\n\n${itemBlock(friend, undefined, true, "Put the words in brackets into the instrumental case.")}`);
   assert.match(opened.text, /^Case Endings \(noun, adjective\)\nm\/n: -ом\/-ем, -ым\/-им\n[\s\S]+\n\nUse Cases\nWith: с другом \(with a friend\)\n/);
   assert.equal(opened.question, 1);
   // Of the opening only the sentence is read out: not its answer, and not the translation.
   const chat = { target: "ru-RU", native: "en-US", grammar: { point: "x" } };
   assert.equal(spokenMessage(opened.text, chat, true), "Я хожу в кино с (старый друг).");
   // In a later turn too: the coach's word in the learner's language is not read, the sentence is.
-  assert.equal(spokenMessage("Not quite.\nЯ хожу в кино со старым другом.\n\nTool\nОна пишет (красная ручка).\nShe writes with a red pen.", chat), "Я хожу в кино со старым другом.\n\nОна пишет (красная ручка).");
+  assert.equal(spokenMessage("Not quite.\nЯ хожу в кино со старым другом.\n\nTool\nОна пишет (красная ручка).\n(She writes with a red pen.)", chat), "Я хожу в кино со старым другом.\n\nОна пишет (красная ручка).");
 
   const later = request([turn("Start"), turn(opened.text, "assistant"), turn("Я хожу в кино со старым другом")], { current: { ...friend, number: 1 }, next: { ...guys, number: 2 } }, { grammarHelp: false });
   const second = chatInstruction(later as any);
@@ -100,8 +108,9 @@ test("the coach of a drill marks the answer and names the next item, which is sh
 });
 
 test("the writer of a drill can be given the learner's saved nouns and adjectives to build items around", () => {
-  // Version 1, the one in use, says what the words are for.
-  assert.equal(drillPrompt, drillPrompts.v1);
+  // The version in use says what the words are for, as version 1 did.
+  assert.equal(drillPrompt, drillPrompts.v2);
+  assert.match(drillPrompts.v2("English", "Русский", 20), /"words", if it is there, lists words and phrases the learner has saved and wants to learn/);
   assert.match(drillPrompts.v1("English", "Русский", 20), /"words", if it is there, lists words and phrases the learner has saved and wants to learn/);
   assert.doesNotMatch(drillPrompts.v0("English", "Русский", 20), /"words"/);
   const saved = [
@@ -118,6 +127,8 @@ test("the writer of a drill can be given the learner's saved nouns and adjective
   assert.deepEqual(wordsForDrill(met, "instrumental-uses").map((word) => word.phrase), ["чувствуете себя более влиятельным человеком", "за рубежом"]);
   // A case nothing is tagged with falls back to the nouns and adjectives.
   assert.equal(wordsForDrill(met, "dative-uses").length, 2);
+  // A lesson on verbs is given the learner's verbs.
+  assert.deepEqual(wordsForDrill([...saved, { phrase: "договариваться", meaning: "to come to an agreement", tags: ["verb", "imperfective"] }], "verb-aspects").map((word) => word.phrase), ["договариваться"]);
   // A list with no tags at all is taken as it is, and a long one is thinned evenly.
   assert.equal(wordsForDrill(saved.map(({ tags: _tags, ...word }) => word)).length, 4);
   assert.equal(wordsForDrill(Array.from({ length: 100 }, (_, index) => ({ phrase: `слово${index}`, meaning: "word" })), "", 40).length, 40);
