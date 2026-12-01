@@ -572,15 +572,25 @@ export function withPointPut(conversation: Conversation, point: VideoPoint): Con
       : [...kept, { ...record, times: 1 }].slice(-400),
   };
 }
+// Which line of a video a saved word comes from: the line its example
+// sentence is, or failing that the first line the word itself is in. -1 when
+// it is nowhere in the text.
+export function lineOfVideo(entry: { phrase: string; example?: { text: string } }, video: Video): number {
+  const flat = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase();
+  const example = entry.example?.text.trim() ?? "";
+  const at = example ? video.lines.findIndex((line) => flat(line.text).includes(flat(example))) : -1;
+  return at >= 0 ? at : video.lines.findIndex((line) => savedRanges(line.text, [entry.phrase]).length);
+}
+// Whether a word belongs with a video's lesson: it is in the video's text.
+// A video whose text is not to hand cannot say no.
+export const inVideoText = (entry: { phrase: string; example?: { text: string } }, video?: Video) =>
+  !video?.lines.length || lineOfVideo(entry, video) >= 0;
 // The words saved from a video in the order they come in it, whatever order
 // they were saved in. Words not found in the transcript keep their order, last.
 export function inVideoOrder<T extends { phrase: string; example?: { text: string } }>(entries: T[], video?: Video): T[] {
   if (!video) return entries;
-  const flat = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase();
   const place = (entry: T) => {
-    const example = entry.example?.text.trim() ?? "";
-    const at = (example ? video.lines.findIndex((line) => flat(line.text).includes(flat(example))) : -1);
-    const found = at >= 0 ? at : video.lines.findIndex((line) => savedRanges(line.text, [entry.phrase]).length);
+    const found = lineOfVideo(entry, video);
     return found < 0 ? Infinity : found;
   };
   return entries.map((entry, index) => ({ entry, index, at: place(entry) })).sort((a, b) => a.at - b.at || a.index - b.index).map((item) => item.entry);

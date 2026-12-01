@@ -76,6 +76,8 @@ final class PhraseTextView: UITextView {
     if action == #selector(saveHighlightedPhrase) {
       return isSelectable && selectedRange.length > 0
     }
+    // The system's Look Up is not offered: what the words mean is shown as they are highlighted.
+    if action == NSSelectorFromString("_define:") { return false }
     return super.canPerformAction(action, withSender: sender)
   }
 
@@ -217,12 +219,18 @@ final class PhraseSelectionView: ExpoView, UITextViewDelegate, UIGestureRecogniz
   }
 
   // Tell the screen when words are being highlighted, so it can hold still.
+  // The words highlighted go with it each time the highlight changes, so that
+  // what they mean can be shown at once.
   func textViewDidChangeSelection(_ textView: UITextView) {
-    let active = textView.selectedRange.length > 0
-    guard active != selecting else { return }
+    let range = textView.selectedRange
+    let active = range.length > 0
+    guard active || selecting else { return }
     selecting = active
     if !active { selectionEnded = Date() }
-    onSelecting(["active": active])
+    let source = sourceText as NSString
+    let text = active && range.location != NSNotFound && NSMaxRange(range) <= source.length
+      ? source.substring(with: range) : ""
+    onSelecting(["active": active, "text": text])
   }
 
   func textView(
@@ -235,7 +243,9 @@ final class PhraseSelectionView: ExpoView, UITextViewDelegate, UIGestureRecogniz
       [weak self] _ in
       self?.saveSelection()
     }
-    return UIMenu(children: [save] + suggestedActions)
+    // The system's Look Up is left out: what the words mean is shown as they are highlighted.
+    let kept = suggestedActions.filter { ($0 as? UIMenu)?.identifier != .lookup }
+    return UIMenu(children: [save] + kept)
   }
 
   private func saveSelection() {
