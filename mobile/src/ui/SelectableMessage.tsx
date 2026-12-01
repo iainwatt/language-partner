@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useWindowDimensions, type ViewProps } from "react-native";
 import { requireNativeViewManager } from "expo-modules-core";
 import { type Message } from "../core/domain";
@@ -21,6 +21,8 @@ export type SelectableMessageProps = {
   accentColor?: string;
   // Called as the learner starts and stops highlighting words.
   onSelecting?: (active: boolean) => void;
+  // The words highlighted, each time the highlight changes; "" when it ends.
+  onHighlight?: (text: string) => void;
   // A short tap on the text, with the position in the text of the character
   // tapped, or -1 where it missed the letters. A long press still starts a selection.
   onPress?: (index: number) => void;
@@ -34,7 +36,7 @@ type NativeProps = ViewProps & {
   accentRanges: string;
   textColor: string;
   accentColor: string;
-  onSelecting: (event: { nativeEvent: { active: boolean } }) => void;
+  onSelecting: (event: { nativeEvent: { active: boolean; text?: string } }) => void;
   onTap: (event: { nativeEvent: { index?: number } }) => void;
   onSavePhrase: (event: { nativeEvent: PhraseSelectionEvent }) => void;
   onContentHeight: (event: { nativeEvent: { height: number } }) => void;
@@ -50,12 +52,16 @@ export function SelectableMessage({
   textColor = "",
   accentColor = "",
   onSelecting,
+  onHighlight,
   onPress,
   onSelect,
 }: SelectableMessageProps) {
   const { fontScale } = useWindowDimensions();
   const typographyScale = fontScale * (small ? 0.8 : compact ? 0.9 : 1);
   const [height, setHeight] = useState(27 * typographyScale);
+  // The native view reports every change of the highlight; whether one is in
+  // progress is passed on only when that changes.
+  const highlighting = useRef(false);
   return (
     <NativeMessage
       style={{ width: "100%", height }}
@@ -66,7 +72,13 @@ export function SelectableMessage({
       accentRanges={JSON.stringify(accentRanges)}
       textColor={textColor}
       accentColor={accentColor}
-      onSelecting={({ nativeEvent }) => onSelecting?.(nativeEvent.active)}
+      onSelecting={({ nativeEvent }) => {
+        if (nativeEvent.active !== highlighting.current) {
+          highlighting.current = nativeEvent.active;
+          onSelecting?.(nativeEvent.active);
+        }
+        onHighlight?.(nativeEvent.active ? (nativeEvent.text ?? "").trim() : "");
+      }}
       onTap={({ nativeEvent }) => onPress?.(typeof nativeEvent.index === "number" ? nativeEvent.index : -1)}
       onContentHeight={({ nativeEvent }) => {
         if (Number.isFinite(nativeEvent.height) && nativeEvent.height > 0)

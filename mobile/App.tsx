@@ -215,6 +215,11 @@ function LanguagePartner() {
   // The video discussions whose questions are being written just now.
   // The discussions whose questions are being written.
   const preparing = useRef(new Set<string>());
+  // The words being highlighted in a message, and what they mean once that is known.
+  const [highlight, setHighlight] = useState<{ text: string; meaning?: string } | null>(null);
+  const highlightAsked = useRef("");
+  const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const highlightMeanings = useRef(new Map<string, string>());
   const [liveReading, setLiveReading] = useState<ReadingSource | null>(null);
   const [watching, setWatching] = useState<Video | null>(null);
   const [restartingVideo, setRestartingVideo] = useState(false);
@@ -481,6 +486,27 @@ function LanguagePartner() {
   const practice = preview
     ? reviewEntries[previewIndex % Math.max(1, reviewEntries.length)]
     : due[0];
+  // What highlighted words mean is looked up as soon as the highlight settles,
+  // and shown above the reply box. The same words are not asked about twice.
+  function lookUpHighlight(text: string, message: Message) {
+    if (highlightTimer.current) clearTimeout(highlightTimer.current);
+    highlightTimer.current = null;
+    if (!text || text.length > 300) { highlightAsked.current = ""; setHighlight(null); return; }
+    if (text === highlightAsked.current) return;
+    highlightAsked.current = text;
+    const known = highlightMeanings.current.get(text);
+    setHighlight({ text, ...(known ? { meaning: known } : {}) });
+    if (known || settings.mode !== "api") return;
+    highlightTimer.current = setTimeout(() => {
+      void translate(text, conversation.target, conversation.native, [message], settings)
+        .then((meaning) => {
+          if (!meaning?.trim()) return;
+          highlightMeanings.current.set(text, meaning.trim());
+          if (highlightAsked.current === text) setHighlight({ text, meaning: meaning.trim() });
+        })
+        .catch(() => {});
+    }, 350);
+  }
   async function close() {
     setPanel(null);
     setSelection(null);
@@ -1549,6 +1575,7 @@ function LanguagePartner() {
                         !drawerOpen &&
                         !contextSheet
                       }
+                      onHighlight={(text) => lookUpHighlight(text, message)}
                       onSelect={(range) => {
                         void audio.pause();
                         setSelection({ message, range });
@@ -1712,6 +1739,14 @@ function LanguagePartner() {
                 <Text style={{ color: c.accentText, fontFamily: fonts.sans, fontSize: 11, lineHeight: 17 }}>{trial.blocked ? "Your 15 free minutes are complete" : `Free conversation · ${trial.label} left`}</Text>
                 <Text style={{ color: c.accentText, fontFamily: fonts.sans, fontSize: 11, lineHeight: 17 }}>View plans</Text>
               </Pressable>}
+              {/* What the words being highlighted mean, at once, as a video's saved words are
+                  shown while their line is spoken. It goes when the highlight does. */}
+              {!!highlight && (
+                <Text style={styles.highlightLine} accessibilityLiveRegion="polite"
+                  accessibilityLabel={highlight.meaning ? `${highlight.text}: ${highlight.meaning}` : highlight.text}>
+                  <Text style={styles.hintWord}>{highlight.text}</Text>{"  "}{highlight.meaning ?? "…"}
+                </Text>
+              )}
               {(busy ||
                 ["listening", "speaking", "connecting", "error"].includes(
                   audioState,
@@ -3058,6 +3093,7 @@ const styles = StyleSheet.create({
     borderLeftColor: c.accent,
   },
   hints: { alignSelf: "stretch", gap: 2 },
+  highlightLine: { color: c.muted, fontFamily: fonts.serif, fontSize: 16, lineHeight: 23, paddingHorizontal: 6, paddingBottom: 6 },
   // What a phrase to recall means: a pill with a line round it.
   pill: { borderWidth: 1, borderColor: c.line, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: c.paper },
   pillText: { color: c.ink, fontFamily: fonts.sans, fontSize: 15, lineHeight: 20 },
