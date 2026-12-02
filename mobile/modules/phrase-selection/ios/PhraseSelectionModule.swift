@@ -50,6 +50,10 @@ private func hexColor(_ text: String) -> UIColor? {
 // iOS 15 uses UIMenuController; iOS 16+ uses the UITextView delegate menu.
 final class PhraseTextView: UITextView {
   var savePhrase: (() -> Void)?
+  // Called when the view stops being the one with the highlight. Tapping
+  // elsewhere takes the highlight away without the selection changing, so
+  // that is not always reported as a change of selection.
+  var highlightLost: (() -> Void)?
   private var previousItems: [UIMenuItem]?
 
   override func becomeFirstResponder() -> Bool {
@@ -69,6 +73,7 @@ final class PhraseTextView: UITextView {
       UIMenuController.shared.menuItems = previousItems
       previousItems = nil
     }
+    if resigned { highlightLost?() }
     return resigned
   }
 
@@ -113,6 +118,7 @@ final class PhraseSelectionView: ExpoView, UITextViewDelegate, UIGestureRecogniz
     textView.tintColor = UIColor(red: 82/255, green: 119/255, blue: 109/255, alpha: 1)
     textView.delegate = self
     textView.savePhrase = { [weak self] in self?.saveSelection() }
+    textView.highlightLost = { [weak self] in self?.highlightEnded() }
     // A short tap is passed on; a long press still starts a selection.
     let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
     tap.delegate = self
@@ -219,6 +225,17 @@ final class PhraseSelectionView: ExpoView, UITextViewDelegate, UIGestureRecogniz
   }
 
   // Tell the screen when words are being highlighted, so it can hold still.
+  // The highlight has gone, however it went: say so once.
+  private func highlightEnded() {
+    guard selecting else { return }
+    selecting = false
+    selectionEnded = Date()
+    if textView.selectedRange.length > 0 {
+      textView.selectedRange = NSRange(location: textView.selectedRange.location, length: 0)
+    }
+    onSelecting(["active": false, "text": ""])
+  }
+
   // The words highlighted go with it each time the highlight changes, so that
   // what they mean can be shown at once.
   func textViewDidChangeSelection(_ textView: UITextView) {
