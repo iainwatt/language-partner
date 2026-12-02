@@ -7,8 +7,8 @@ import type { Conversation } from "../core/domain";
 import { everySuggestion, suggestions, suggestionsAsText, type Starters, type StarterTopic, type Suggestion } from "../core/starters";
 import { Button, Label, Sheet, c, fonts } from "./components";
 
-// How long each suggestion stays: long enough to read it twice and decide.
-const shownFor = 10000;
+// How long each suggestion stays. Five seconds was too quick to read and decide; ten dragged.
+const shownFor = 7000;
 
 export function ChatStarters({ chat, topics, starters, onPick }: {
   chat: Conversation;
