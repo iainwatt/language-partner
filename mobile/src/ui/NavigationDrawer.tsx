@@ -62,9 +62,9 @@ export function NavigationDrawer({
   dictionarySelected: boolean;
   conversationsSelected: boolean;
   grammarSelected: boolean;
-  roleplaySelected: boolean;
+  roleplaySelected?: boolean;
   statsSelected: boolean;
-  issuesSelected: boolean;
+  issuesSelected?: boolean;
   videosSelected: boolean;
   homeSelected: boolean;
   onHome: () => void;
@@ -74,9 +74,11 @@ export function NavigationDrawer({
   onDictionary: () => void;
   onSavedConversations: () => void;
   onGrammar: () => void;
-  onRoleplay: () => void;
+  // Roleplay and Things to work on are out of the menu for now: each shows
+  // only when its handler is passed.
+  onRoleplay?: () => void;
   onStats: () => void;
-  onIssues: () => void;
+  onIssues?: () => void;
   onVideos: () => void;
   onConversation: (id: string) => void;
 }) {
@@ -221,7 +223,7 @@ export function NavigationDrawer({
                 <MessagesSquare color={c.accent} size={20} strokeWidth={1.8} />
                 <Text style={styles.itemText}>Saved conversations</Text>
               </Pressable>
-              <Pressable
+              {onRoleplay && <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Roleplay"
                 accessibilityState={{ selected: roleplaySelected }}
@@ -230,7 +232,7 @@ export function NavigationDrawer({
               >
                 <MessagesSquare color={c.accent} size={20} strokeWidth={1.8} />
                 <Text style={styles.itemText}>Roleplay</Text>
-              </Pressable>
+              </Pressable>}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Grammar"
@@ -254,7 +256,7 @@ export function NavigationDrawer({
                 <MonitorPlay color={c.accent} size={20} strokeWidth={1.8} />
                 <Text style={styles.itemText}>Watch and repeat</Text>
               </Pressable>
-              <Pressable
+              {onIssues && <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Things to work on"
                 accessibilityState={{ selected: issuesSelected }}
@@ -263,7 +265,7 @@ export function NavigationDrawer({
               >
                 <ListChecks color={c.accent} size={20} strokeWidth={1.8} />
                 <Text style={styles.itemText}>Things to work on</Text>
-              </Pressable>
+              </Pressable>}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="My stats"

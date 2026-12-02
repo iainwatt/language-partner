@@ -2653,11 +2653,8 @@ function LanguagePartner() {
             activeConversationId={tab === "chat" ? conversation.id : undefined}
             dictionarySelected={tab === "dictionary"}
             conversationsSelected={tab === "conversations"}
-            roleplaySelected={tab === "roleplay"}
             grammarSelected={tab === "grammar"}
             statsSelected={tab === "stats"}
-            issuesSelected={tab === "issues"}
-            onIssues={() => changeTab("issues")}
             homeSelected={tab === "home"}
             onHome={() => changeTab("home")}
             videosSelected={tab === "videos"}
@@ -2667,7 +2664,6 @@ function LanguagePartner() {
             onNewChat={() => void safely(() => newChat())}
             onDictionary={() => changeTab("dictionary")}
             onSavedConversations={() => changeTab("conversations")}
-            onRoleplay={() => changeTab("roleplay")}
             onGrammar={() => changeTab("grammar")}
             onStats={() => changeTab("stats")}
             onConversation={(id) => void safely(() => openConversation(id))}
