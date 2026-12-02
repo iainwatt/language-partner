@@ -1568,10 +1568,9 @@ function LanguagePartner() {
       >
         <AppHeader
           onFeedback={openFeedback}
+          // A conversation has no title over it: the room is for the conversation.
           title={tab === "chat"
-              ? hasConversationTitle
-                ? (activeContext?.title ?? conversationTitle(conversation))
-                : "Language Partner"
+              ? ""
               : tab === "dictionary"
                 ? "Dictionary"
                 : tab === "conversations"

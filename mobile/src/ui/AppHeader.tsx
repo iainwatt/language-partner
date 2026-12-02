@@ -30,7 +30,8 @@ export function AppHeader({
         <View style={styles.spacer} />
         <Button icon={Settings} label={settingsLabel} disabled={busy} style={styles.button} onPress={onSettings} />
       </View>
-      <DisplayText
+      {/* A screen with no title, such as a conversation, gives the space to what is on it. */}
+      {!!title && <DisplayText
         accessibilityRole="header"
         numberOfLines={2}
         adjustsFontSizeToFit={prominent}
@@ -40,7 +41,7 @@ export function AppHeader({
         style={[styles.title, prominent && (title.length > 30 ? styles.longTitle : styles.conversationTitle)]}
       >
         {title}
-      </DisplayText>
+      </DisplayText>}
     </View>
   );
 }

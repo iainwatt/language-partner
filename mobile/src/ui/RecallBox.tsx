@@ -5,7 +5,7 @@
 // kind with two things to do, take ten of its words or pick them by hand.
 import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Check, ChevronLeft, ListChecks, X } from "lucide-react-native";
+import { Check, ChevronDown, ChevronLeft, ChevronUp, ListChecks, X } from "lucide-react-native";
 import type { Conversation } from "../core/domain";
 import { recallRoundSize, shuffled, wordsNotYetHad, type RecallWord } from "../core/recall";
 import { Button, Field, Label, Sheet, c, fonts, s } from "./components";
@@ -22,38 +22,39 @@ export function RecallBox({ chat, canAdd, onAddMore, onChange, onDismiss }: {
   if (!recall) return null;
   const left = recall.words.filter((word) => !recall.found.includes(word.phrase));
   const got = recall.words.filter((word) => recall.found.includes(word.phrase));
+  // Kept small: a line of what there is to do, then the words close together,
+  // several to a line, in a strip that scrolls if they run past a few lines.
   return (
     <View style={styles.box}>
       <View style={styles.head}>
-        <Text style={[s.eyebrow, { flex: 1 }]}>
+        <Text style={[styles.count, { flex: 1 }]} numberOfLines={1}>
           {left.length ? `${left.length} to use` : "All used"}{got.length ? ` · ${got.length} remembered` : ""}
         </Text>
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => onChange({ hidden: !recall.hidden })}>
-          <Text style={styles.link}>{recall.hidden ? "Show" : "Hide"}</Text>
+        {!recall.hidden && left.length > 0 && (
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={() => onChange({ shown: !recall.shown })}>
+            <Text style={styles.link}>{recall.shown ? "Hide answers" : "Answers"}</Text>
+          </Pressable>
+        )}
+        {left.length < recallRoundSize && canAdd && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Add more words" hitSlop={8} onPress={onAddMore}>
+            <Text style={styles.link}>Add</Text>
+          </Pressable>
+        )}
+        <Pressable accessibilityRole="button" accessibilityLabel={recall.hidden ? "Show the words" : "Fold the words away"} hitSlop={8} onPress={() => onChange({ hidden: !recall.hidden })}>
+          {recall.hidden ? <ChevronDown color={c.muted} size={18} /> : <ChevronUp color={c.muted} size={18} />}
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Dismiss the words" hitSlop={8} onPress={onDismiss}>
-          <X color={c.muted} size={18} />
+          <X color={c.muted} size={17} />
         </Pressable>
       </View>
-      {!recall.hidden && (
-        <ScrollView style={styles.scroll} contentContainerStyle={{ gap: 8 }}>
-          {left.length > 0 && (
-            <View style={s.wrap}>
-              {left.map((word) => (
-                <View key={word.phrase} style={styles.pill} accessible accessibilityLabel={recall.shown ? `${word.meaning}: ${word.phrase}` : word.meaning}>
-                  <Text style={styles.pillText}>{word.meaning}</Text>
-                  {recall.shown && <Text style={styles.pillPhrase}>{word.phrase}</Text>}
-                </View>
-              ))}
+      {!recall.hidden && (left.length > 0 || got.length > 0) && (
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.words}>
+          {left.map((word) => (
+            <View key={word.phrase} style={styles.pill} accessible accessibilityLabel={recall.shown ? `${word.meaning}: ${word.phrase}` : word.meaning}>
+              <Text style={styles.pillText}>{word.meaning}{recall.shown && <Text style={styles.pillPhrase}>{`  ${word.phrase}`}</Text>}</Text>
             </View>
-          )}
-          {got.length > 0 && <Text selectable style={styles.got}>{`✓ ${got.map((word) => word.phrase).join(" · ")}`}</Text>}
-          <View style={s.wrap}>
-            {left.length > 0 && (
-              <Button small onPress={() => onChange({ shown: !recall.shown })}>{recall.shown ? "Hide them and try again" : "Show me the ones left"}</Button>
-            )}
-            {left.length < recallRoundSize && canAdd && <Button small onPress={onAddMore}>Add more</Button>}
-          </View>
+          ))}
+          {got.length > 0 && <Text selectable numberOfLines={2} style={styles.got}>{`✓ ${got.map((word) => word.phrase).join(" · ")}`}</Text>}
         </ScrollView>
       )}
     </View>
@@ -163,14 +164,17 @@ export function RecallChooser({ chat, lessons, themes, wordsFor, onAdd, onClose 
 }
 
 const styles = StyleSheet.create({
-  box: { marginHorizontal: 20, marginBottom: 8, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.paper, gap: 8 },
+  box: { marginHorizontal: 16, marginBottom: 6, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: c.line, backgroundColor: c.paper, gap: 6 },
   head: { flexDirection: "row", alignItems: "center", gap: 14 },
-  scroll: { maxHeight: 230 },
+  count: { color: c.muted, fontFamily: fonts.sans, fontSize: 12, lineHeight: 16, letterSpacing: 0.6, textTransform: "uppercase" },
+  // About four lines of words: with the line above them, well inside the top third of the screen.
+  scroll: { maxHeight: 118 },
+  words: { flexDirection: "row", flexWrap: "wrap", gap: 5, alignItems: "center" },
   link: { color: c.accentText, fontFamily: fonts.sans, fontSize: 13 },
-  pill: { borderWidth: 1, borderColor: c.line, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: c.bg },
-  pillText: { color: c.ink, fontFamily: fonts.sans, fontSize: 15, lineHeight: 20 },
-  pillPhrase: { color: c.accentText, fontFamily: fonts.serif, fontSize: 16, lineHeight: 22 },
-  got: { color: c.muted, fontFamily: fonts.serif, fontSize: 15, lineHeight: 22 },
+  pill: { borderWidth: 1, borderColor: c.line, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: c.bg },
+  pillText: { color: c.ink, fontFamily: fonts.sans, fontSize: 13, lineHeight: 18 },
+  pillPhrase: { color: c.accentText, fontFamily: fonts.serif, fontSize: 14 },
+  got: { alignSelf: "stretch", color: c.muted, fontFamily: fonts.serif, fontSize: 13, lineHeight: 18 },
   section: { marginTop: 16, marginBottom: 8 },
   choices: { gap: 8 },
   // A lesson or a theme: its name, which may run to two lines, then the two things to do with it.
