@@ -525,6 +525,15 @@ function LanguagePartner() {
   }
   // What highlighted words mean is looked up as soon as the highlight settles,
   // and shown above the reply box. The same words are not asked about twice.
+  // The line goes with the highlight. It is also put away when a message is
+  // sent, another screen is opened or it is tapped, so that it can never be
+  // left behind by a highlight whose end was not reported.
+  function clearHighlight() {
+    if (highlightTimer.current) clearTimeout(highlightTimer.current);
+    highlightTimer.current = null;
+    highlightAsked.current = "";
+    setHighlight(null);
+  }
   function lookUpHighlight(text: string, message: Message) {
     if (highlightTimer.current) clearTimeout(highlightTimer.current);
     highlightTimer.current = null;
@@ -847,6 +856,7 @@ function LanguagePartner() {
     setNotice(""); setPanel("feedback");
   }
   async function send(retry = false) {
+    clearHighlight();
     if (trial.blocked && data!.settings.mode === "api") { openPaywall(); return; }
     const text = composerRef.current.trim();
     if ((!text && !retry) || busy) return;
@@ -967,6 +977,7 @@ function LanguagePartner() {
     }
   }
   function changeTab(next: Tab) {
+    clearHighlight();
     void audio.stop();
     setTab(next);
     setReveal(false);
@@ -1921,7 +1932,7 @@ function LanguagePartner() {
               {/* What the words being highlighted mean, at once, as a video's saved words are
                   shown while their line is spoken. It goes when the highlight does. */}
               {!!highlight && (
-                <Text style={styles.highlightLine} accessibilityLiveRegion="polite"
+                <Text style={styles.highlightLine} accessibilityLiveRegion="polite" onPress={() => clearHighlight()}
                   accessibilityLabel={highlight.meaning ? `${highlight.text}: ${highlight.meaning}` : highlight.text}>
                   <Text style={styles.hintWord}>{highlight.text}</Text>{"  "}{highlight.meaning ?? "…"}
                 </Text>
