@@ -20,7 +20,12 @@ export type StarterTopic = { key: string; kind: "lesson" | "theme"; name: string
 // say where a chat's recall words were taken from.
 export const lessonKey = (id: string) => id;
 export const themeKey = (theme: string) => `theme:${theme}`;
-const starterKey = (topic: Pick<StarterTopic, "key">, chat: Pick<Conversation, "native" | "target">) => `${chat.native}|${chat.target}|${topic.key}`;
+// Whether a lesson is a video the learner watched, and not a conversation they had.
+const isVideo = (key: string) => key.startsWith("video-");
+// Where a topic's starters are kept. A video's were first written without the
+// writer knowing it was a video, and read wrongly; those are left behind by
+// keeping the new ones under another name, so they are written again.
+const starterKey = (topic: Pick<StarterTopic, "key">, chat: Pick<Conversation, "native" | "target">) => `${chat.native}|${chat.target}|${topic.key}${isVideo(topic.key) ? "#2" : ""}`;
 
 // Every lesson and theme with words in the chat's languages, lessons first, the most recently used and the fullest first.
 export function recallTopics(saved: SavedConversation[], conversations: Conversation[], entries: Entry[], chat: Conversation): StarterTopic[] {
@@ -69,6 +74,6 @@ export function suggestionsAsText(all: Suggestion[]): string {
   return all.map((item, index) => `${index + 1}. [${item.kind}: ${item.name}]\n${item.starter.native}\n${item.starter.target}`).join("\n\n");
 }
 // What the writer of starters is told about a topic: what it is, and a few of its words.
-export function starterRequest(topics: StarterTopic[]): { kind: "lesson" | "theme"; name: string; words: string[] }[] {
-  return topics.map((topic) => ({ kind: topic.kind, name: topic.name.slice(0, 200), words: topic.words.slice(0, 12).map((word) => `${word.phrase} (${word.meaning})`.slice(0, 200)) }));
+export function starterRequest(topics: StarterTopic[]): { kind: "video" | "conversation" | "theme"; name: string; words: string[] }[] {
+  return topics.map((topic) => ({ kind: topic.kind === "theme" ? "theme" as const : isVideo(topic.key) ? "video" as const : "conversation" as const, name: topic.name.slice(0, 200), words: topic.words.slice(0, 12).map((word) => `${word.phrase} (${word.meaning})`.slice(0, 200)) }));
 }

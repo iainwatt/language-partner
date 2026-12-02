@@ -375,7 +375,7 @@ async function runThemesCheck(prompt: string, input: string) {
 function startersRequest(prompt: string, input: string) {
   const topics = input === "themes"
     ? seedThemes.map((name) => ({ kind: "theme" as const, name, words: [] as string[] }))
-    : themeTexts().map((item) => ({ kind: "lesson" as const, name: item.title.slice(0, 200), words: item.words.slice(0, 12).map((word) => `${word.phrase} (${word.meaning})`.slice(0, 200)) }));
+    : themeTexts().map((item) => ({ kind: item.kind, name: item.title.slice(0, 200), words: item.words.slice(0, 12).map((word) => `${word.phrase} (${word.meaning})`.slice(0, 200)) }));
   if (!topics.length) throw new Error("There are no texts exported yet.");
   const model = managedModel("starters");
   const settings = { ...managedPartner, ...model, mode: "api" as const, native: "en-US", target: "ru-RU", autoSpeak: false };

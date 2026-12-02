@@ -17,7 +17,10 @@ test("a new chat suggests things to talk about, each with a lesson or theme behi
   // The writer is to sound like a friend, not a lesson.
   const prompt = startersPrompt("English", "Русский");
   assert.match(prompt, /the way a friend or a casual acquaintance would ask, in passing: chatty, curious, a little personal/);
-  assert.match(prompt, /It must not sound like a lesson\. Do not name the theme, do not mention words, vocabulary or practising/);
+  assert.match(prompt, /It must not sound like a lesson\. Do not name a theme, do not mention words, vocabulary or practising/);
+  // A video is something the learner watched: it is asked about as a whole, by its subject, never by its details.
+  assert.match(prompt, /ask about it as a friend would who has not seen it: what that video on its subject was about, or what they thought of it/);
+  assert.match(prompt, /Do not ask about particular things in it, which you cannot know, and do not take what happens in it for something that happened to the learner/);
   assert.match(prompt, /in English \("native"\) and in natural, everyday Русский \("target"\)/);
 
   const all = entries([
@@ -37,12 +40,16 @@ test("a new chat suggests things to talk about, each with a lesson or theme behi
   // Starters are written for those with five words or more, and only once.
   const waiting = topicsWithoutStarters(topics, {}, chat);
   assert.deepEqual(waiting.map((topic) => topic.key), ["video-camps", "chat-money", "theme:summer camps", "theme:money and business"]);
-  assert.deepEqual(starterRequest(waiting.slice(0, 1))[0], { kind: "lesson", name: "Пионерские лагеря", words: wordsForKey(all, "video-camps", chat).map((word) => `${word.phrase} (${word.meaning})`) });
+  assert.deepEqual(starterRequest(waiting.slice(0, 1))[0], { kind: "video", name: "Пионерские лагеря", words: wordsForKey(all, "video-camps", chat).map((word) => `${word.phrase} (${word.meaning})`) });
   const question = (text: string) => ({ native: text, target: `${text} по-русски` });
   const starters = withStarters({}, waiting, [[question("Did you ever go to camp?"), { native: "", target: "x" } as any], [], [question("Where would you send your kids?")], [question("How's the investing going?")]], chat);
   // A question missing a language is dropped, and a topic given none is asked about again.
-  assert.deepEqual(Object.keys(starters), ["en-US|ru-RU|video-camps", "en-US|ru-RU|theme:summer camps", "en-US|ru-RU|theme:money and business"]);
-  assert.equal(starters["en-US|ru-RU|video-camps"].length, 1);
+  assert.deepEqual(Object.keys(starters), ["en-US|ru-RU|video-camps#2", "en-US|ru-RU|theme:summer camps", "en-US|ru-RU|theme:money and business"]);
+  assert.equal(starters["en-US|ru-RU|video-camps#2"].length, 1);
+  // A conversation the learner had is told apart from a video they watched.
+  assert.deepEqual(starterRequest(waiting).map((topic) => topic.kind), ["video", "conversation", "theme", "theme"]);
+  // What was written for a video before the writer knew it was one is passed over, and written again.
+  assert.deepEqual(topicsWithoutStarters(topics.slice(0, 1), { "en-US|ru-RU|video-camps": [question("An old one?")] }, chat).map((topic) => topic.key), ["video-camps"]);
   assert.deepEqual(topicsWithoutStarters(topics, starters, chat).map((topic) => topic.key), ["chat-money"]);
   // They are kept with the app's data.
   assert.deepEqual(snapshotSchema.parse({ ...initialSnapshot(false), starters }).starters, starters);

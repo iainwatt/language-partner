@@ -235,7 +235,8 @@ export const llmRequestSchema = z.discriminatedUnion("action", [
     trackPractice: z.boolean().optional(),
     settings,
     topics: z.array(z.object({
-      kind: z.enum(["lesson", "theme"]),
+      // "lesson" is what an earlier version of the app calls a video or a conversation alike.
+      kind: z.enum(["video", "conversation", "theme", "lesson"]),
       name: z.string().trim().min(1).max(200),
       words: z.array(z.string().max(200)).max(12),
     })).min(1).max(20),

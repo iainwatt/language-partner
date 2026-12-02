@@ -118,7 +118,7 @@ export async function videoQuestions(
   }, writerTimeout)).videoQuestions ?? [];
 }
 // Questions to open a new chat with, for some lessons and themes: a list for each, in order.
-export async function writeStarters(topics: { kind: "lesson" | "theme"; name: string; words: string[] }[], settings: Settings): Promise<{ native: string; target: string }[][]> {
+export async function writeStarters(topics: { kind: "video" | "conversation" | "theme"; name: string; words: string[] }[], settings: Settings): Promise<{ native: string; target: string }[][]> {
   if (settings.mode !== "api" || !topics.length) return topics.map(() => []);
   const written = (await call<{ starters?: { native: string; target: string }[][] }>({ action: "starters", settings, topics: topics.slice(0, 20) }, writerTimeout)).starters ?? [];
   return topics.map((_, index) => (Array.isArray(written[index]) ? written[index] : []));
