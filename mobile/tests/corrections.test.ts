@@ -40,11 +40,14 @@ test("a reply without tags, or with an unclosed one, is never lost", () => {
 });
 
 test("the prompt in use tags corrections and hidden slips; earlier versions stay as shipped", () => {
-  // v8 uses Structured Outputs with minimal corrections capped at 5; v5-v7 remain frozen as shipped.
-  assert.equal(chatPromptVersion, "v8");
+  // v9 uses Structured Outputs with minimal corrections capped at 4, and does not say back what the learner said; v5-v8 remain frozen as shipped.
+  assert.equal(chatPromptVersion, "v9");
+  assert.match(chatPrompt("English", "Русский"), /Do not begin by repeating or summing up what the learner has just said: respond to it and move the conversation on\./);
+  assert.match(chatPrompts.v8("English", "Русский"), /at most 5 items to "corrections"/);
+  assert.doesNotMatch(chatPrompts.v8("English", "Русский"), /Do not begin by repeating/);
   assert.match(chatPrompt("English", "Русский"), /Return JSON matching the schema/);
   assert.match(chatPrompt("English", "Русский"), /Always set "natural" to null/);
-  assert.match(chatPrompt("English", "Русский"), /at most 5 items to "corrections"/);
+  assert.match(chatPrompt("English", "Русский"), /at most 4 items to "corrections"/);
   const prompt = chatPrompts.v5("English", "Русский");
   assert.match(prompt, /Converse in Русский/);
   assert.match(prompt, /<corrections>\nthe learner's words → the corrected words \(short reason\)\n<\/corrections>/);
@@ -55,7 +58,7 @@ test("the prompt in use tags corrections and hidden slips; earlier versions stay
   assert.match(chatPrompts.v1("English", "Русский"), /<log>/);
 });
 
-test("structured JSON chat replies omit natural rephrasing from shown corrections and cap fixes at 5", () => {
+test("structured JSON chat replies omit natural rephrasing from shown corrections and cap fixes at 4", () => {
   const json = JSON.stringify({
     reply: "Понимаю! А какие сказки она любит?",
     natural: "Она постоянно забирается на дерево, и я рассказываю ей сказки.",
@@ -74,7 +77,7 @@ test("structured JSON chat replies omit natural rephrasing from shown correction
   const parsed = parseChatReply(json);
   assert.deepEqual(parsed, {
     text: "Понимаю! А какие сказки она любит?",
-    shown: "рассказываю её → рассказываю ей (dative case)\n1 → a\n2 → b\n3 → c\n4 → d",
+    shown: "рассказываю её → рассказываю ей (dative case)\n1 → a\n2 → b\n3 → c",
     natural: "Она постоянно забирается на дерево, и я рассказываю ей сказки.",
     meant: "She keeps climbing trees and I tell her fairy tales.",
     speaker: "male",
@@ -83,12 +86,11 @@ test("structured JSON chat replies omit natural rephrasing from shown correction
       { said: "1", better: "a", misheard: false },
       { said: "2", better: "b", misheard: false },
       { said: "3", better: "c", misheard: false },
-      { said: "4", better: "d", misheard: false },
       { said: "sky", better: "Скай", misheard: true },
     ],
     position: "last",
   });
-  assert.equal(parsed.shown.split("\n").length, 5);
+  assert.equal(parsed.shown.split("\n").length, 4);
   assert.equal(judge(find("error-dative"), json).checks["error corrected"], true);
   assert.equal(judge(find("slip-name"), JSON.stringify({
     reply: "Три года — чудесный возраст! Какая сказка у Скай любимая?",

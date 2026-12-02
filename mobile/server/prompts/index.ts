@@ -7,6 +7,7 @@ import { chatPromptV5 } from "./chat.v5";
 import { chatPromptV6 } from "./chat.v6";
 import { chatPromptV7 } from "./chat.v7";
 import { chatPromptV8 } from "./chat.v8";
+import { chatPromptV9 } from "./chat.v9";
 import { drillPromptV0 } from "./drill.v0";
 import { recallPromptV0 } from "./recall.v0";
 import { drillPromptV1 } from "./drill.v1";
@@ -59,6 +60,7 @@ export const chatPrompts = {
   v6: chatPromptV6,
   v7: chatPromptV7,
   v8: chatPromptV8,
+  v9: chatPromptV9,
 };
 export type ChatPromptVersion = keyof typeof chatPrompts;
 
@@ -68,7 +70,8 @@ export type ChatPromptVersion = keyof typeof chatPrompts;
 // v7 keeps v5's wording with Structured Outputs (JSON schema) and effort "low".
 // v8 removes the whole-sentence "natural" block from corrections, caps fixes at 5,
 // and keeps optional reasons brief in the learner's native language.
-export const chatPromptVersion: ChatPromptVersion = "v8";
+// v9 stops the partner opening by saying back what the learner said, and caps fixes at 4.
+export const chatPromptVersion: ChatPromptVersion = "v9";
 export const chatPrompt = chatPrompts[chatPromptVersion];
 
 // The base prompt for a grammar lesson, in place of the chat prompt: it

@@ -134,7 +134,7 @@ export function knownHints(hints: string, saved: { phrase: string }[]): string {
     .join("\n");
 }
 
-const MAX_SHOWN_CORRECTIONS = 5;
+const MAX_SHOWN_CORRECTIONS = 4;
 
 // Parse either Structured Output JSON (chat.v7+) or legacy tagged text (chat.v0-v6).
 export function parseChatReply(raw: string): SplitReply {
