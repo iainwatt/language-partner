@@ -23,7 +23,7 @@ import { allTags, knownTags, wordTypes } from "../mobile/src/core/tags";
 import { applyThemesCheck, readThemes, seedThemes, themesCheckMessage, themesMessage, unthemed } from "../mobile/src/core/themes";
 import { drillBatch, itemBlock, lessonForWriter, soundItems, usesWord, wordsForDrill } from "../mobile/src/core/drills";
 import { generate } from "../mobile/server/providers";
-import { chatSchemaFormat, drillItemsSchemaFormat, grammarChatSchemaFormat, videoQuestionsSchemaFormat, wordTagsSchemaFormat, themesSchemaFormat, themesCheckSchemaFormat, startersSchemaFormat } from "../mobile/server/schemas";
+import { chatSchemaFor, drillItemsSchemaFormat, grammarChatSchemaFormat, videoQuestionsSchemaFormat, wordTagsSchemaFormat, themesSchemaFormat, themesCheckSchemaFormat, startersSchemaFormat } from "../mobile/server/schemas";
 import { judge } from "../mobile/evals/checks";
 import { russianCases } from "../mobile/evals/cases.ru";
 import { allVideoCases as russianVideoCases } from "../mobile/evals/video.cases.ru";
@@ -225,7 +225,7 @@ function chatRequest(version: Version, prompt: string, input: string, custom: { 
   });
   if (request.action !== "generate") throw new Error("Expected a chat request");
   // From v7 the reply is JSON to a schema, with low effort; before, tagged text.
-  const options = number(version) >= 7 ? { effort: "low" as const, format: chatSchemaFormat } : undefined;
+  const options = number(version) >= 7 ? { effort: "low" as const, format: chatSchemaFor(version) } : undefined;
   const instruction = chatInstruction(request, () => prompt);
   const sent: Sent = { model: request.settings.model, effort: options?.effort, format: options?.format.name, instruction, messages: request.messages.map(({ role, text }) => ({ role, text })) };
   return { testCase, turn, request, options, instruction, sent };

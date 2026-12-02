@@ -9,7 +9,7 @@ import { managedPartner } from "../src/core/managedAi";
 import { chatInstruction, llmRequestSchema, parseKeys } from "../server/llm";
 import { generate } from "../server/providers";
 import { chatPrompts, type ChatPromptVersion } from "../server/prompts";
-import { chatSchemaFormat } from "../server/schemas";
+import { chatSchemaFor } from "../server/schemas";
 import { judge, type CheckName, type EvalCase, type Verdict } from "./checks";
 import { russianCases } from "./cases.ru";
 import { report, type Run } from "./report";
@@ -52,7 +52,7 @@ async function once(testCase: EvalCase, version: ChatPromptVersion, apiKeys: Ret
     })),
   });
   if (request.action !== "generate") throw new Error("Expected a chat request");
-  const options = version === "v7" || version === "v8" || version === "v9" ? { effort: "low" as const, format: chatSchemaFormat } : undefined;
+  const options = version === "v7" || version === "v8" || version === "v9" ? { effort: "low" as const, format: chatSchemaFor(version) } : undefined;
   return generate(request.settings, request.messages, chatInstruction(request, chatPrompts[version]), apiKeys, fetch, undefined, options);
 }
 

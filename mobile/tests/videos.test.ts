@@ -433,7 +433,7 @@ test("the partner is the coach for a video's questions, and says which one each 
   assert.match(told, /Its transcript: "Она уже одевается сама\." You are their language coach for it\. These questions were prepared for them, in the order of the video: \[\{"number":1,"question":"Что Сабрина делает сама\?"\},\{"number":2,"question":"Что она любит\?"\}\]\. Take the learner through them, one at a time and in order\./);
   // It names the question; the app shows it. So it is told not to write the question out.
   assert.match(told, /The app puts the question under your reply as it is written, so do not write it out yourself: set "question" to the number of the one the learner should have next\./);
-  assert.match(told, /setting "question" to null and keeping the talk going yourself, and then come back to the questions\. Already asked: 1\.$/);
+  assert.match(told, /setting "question" to null and keeping the talk going with a "followUp" of your own, and then come back to the questions\. Already asked: 1\.$/);
   // With none written, it asks from the transcript alone, as before.
   assert.match(chatInstruction({ action: "generate", settings, messages: history, video } as any), /This conversation is a comprehension check on the video.+come back to the video\.$/);
   // The reply says which question it asked; a number that is not one of them is dropped.
@@ -450,6 +450,9 @@ test("the partner is the coach for a video's questions, and says which one each 
   assert.equal(((await executeLlm(request as any, { openai: "k" }, reply(null))) as any).question, undefined);
   // The question named is put under the reply as it was written, so a reply with hints always has its question.
   assert.deepEqual(await executeLlm(request as any, { openai: "k" }, reply(2, "Да, в целом верно.")), { text: "Да, в целом верно.\n\nЧто она любит?", question: 2 });
+  // A follow-up of the coach's own does not go in front of the prepared question.
+  const both = (async () => { const text = JSON.stringify({ reply: "Да, в целом верно.", followUp: "А что ещё?", natural: null, corrections: [], misheard: [], meant: null, speaker: null, question: 2 }); return { ok: true, status: 200, headers: new Headers(), json: async () => ({ output_text: text, output: [{ content: [{ type: "output_text", text }] }], usage: {} }), text: async () => "" }; }) as unknown as typeof fetch;
+  assert.equal(((await executeLlm(request as any, { openai: "k" }, both)) as any).text, "Да, в целом верно.\n\nЧто она любит?");
   // It is not put there twice when the coach wrote it out anyway.
   assert.equal(((await executeLlm(request as any, { openai: "k" }, reply(2))) as any).text, "Да, верно. Что она любит?");
   // With no question named, none is shown and there are no hints to show.

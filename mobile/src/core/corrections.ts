@@ -31,6 +31,8 @@ export type SplitReply = {
   hints?: string;
   // In a video's discussion: the number of the prepared question this reply asked.
   question?: number;
+  // The reply without its follow-up question, when it came with one.
+  withoutFollowUp?: string;
   // Where the corrections section sat in the reply, for the eval to report.
   position: "none" | "first" | "middle" | "last";
 };
@@ -168,8 +170,15 @@ export function parseChatReply(raw: string): SplitReply {
           : undefined;
         const speaker = data.speaker === "male" || data.speaker === "female" ? data.speaker : undefined;
         const question = Number.isInteger(data.question) && data.question > 0 ? (data.question as number) : undefined;
+        // From chat prompt v9 the follow-up question comes apart from the reply,
+        // and is put after it here. It is not put there twice if the reply ends with it.
+        const followUp = typeof data.followUp === "string" ? data.followUp.trim() : "";
+        const said = data.reply.trim();
+        const flat = (text: string) => text.toLowerCase().replace(/\s+/g, " ");
         return {
-          text: data.reply.trim(),
+          text: followUp && !flat(said).includes(flat(followUp)) ? `${said} ${followUp}`.trim() : said,
+          // The reply alone, for where a question of the app's own goes after it instead.
+          ...(followUp ? { withoutFollowUp: said } : {}),
           shown,
           ...(natural ? { natural } : {}),
           ...(meant ? { meant } : {}),

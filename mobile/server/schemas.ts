@@ -40,6 +40,21 @@ export const chatSchemaFormat: JsonSchemaFormat = {
   },
 };
 
+// From chat prompt v9 a reply is in two parts: what the partner says back, and
+// the question that moves the conversation on. Asked for apart, the question
+// is not left out, and the reply cannot be the learner's own words said back
+// with nothing after them.
+export const chatFollowUpSchemaFormat: JsonSchemaFormat = {
+  name: "chat_reply_with_follow_up",
+  schema: {
+    ...chatSchemaFormat.schema,
+    properties: { ...(chatSchemaFormat.schema as { properties: object }).properties, followUp: { type: ["string", "null"] } },
+    required: [...(chatSchemaFormat.schema as { required: string[] }).required, "followUp"],
+  },
+};
+// The shape of a chat reply for a version of the chat prompt.
+export const chatSchemaFor = (version: string): JsonSchemaFormat => (Number(version.replace(/\D+/g, "")) >= 9 ? chatFollowUpSchemaFormat : chatSchemaFormat);
+
 export const questionsSchemaFormat: JsonSchemaFormat = {
   name: "video_questions",
   schema: {
@@ -236,9 +251,9 @@ export const videoQuestionsSchemaFormat: JsonSchemaFormat = {
 export const videoChatSchemaFormat: JsonSchemaFormat = {
   name: "video_chat_reply",
   schema: {
-    ...chatSchemaFormat.schema,
-    properties: { ...(chatSchemaFormat.schema as { properties: object }).properties, question: { type: ["integer", "null"] } },
-    required: [...(chatSchemaFormat.schema as { required: string[] }).required, "question"],
+    ...chatFollowUpSchemaFormat.schema,
+    properties: { ...(chatFollowUpSchemaFormat.schema as { properties: object }).properties, question: { type: ["integer", "null"] } },
+    required: [...(chatFollowUpSchemaFormat.schema as { required: string[] }).required, "question"],
   },
 };
 

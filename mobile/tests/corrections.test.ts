@@ -42,9 +42,11 @@ test("a reply without tags, or with an unclosed one, is never lost", () => {
 test("the prompt in use tags corrections and hidden slips; earlier versions stay as shipped", () => {
   // v9 uses Structured Outputs with minimal corrections capped at 4, and does not say back what the learner said; v5-v8 remain frozen as shipped.
   assert.equal(chatPromptVersion, "v9");
-  assert.match(chatPrompt("English", "Русский"), /Do not begin by repeating or summing up what the learner has just said: respond to it and move the conversation on\./);
+  // The reply is in two parts, each asked for by name: what the partner says back, never the learner's own words, and the question that moves things on.
+  assert.match(chatPrompt("English", "Русский"), /In "reply", respond to what the learner said as a friend would: react to it, say what you think, or add something of your own\. Do not say their own words back to them, corrected or not\./);
+  assert.match(chatPrompt("English", "Русский"), /In "followUp", ask one question that moves the conversation on/);
   assert.match(chatPrompts.v8("English", "Русский"), /at most 5 items to "corrections"/);
-  assert.doesNotMatch(chatPrompts.v8("English", "Русский"), /Do not begin by repeating/);
+  assert.doesNotMatch(chatPrompts.v8("English", "Русский"), /followUp/);
   assert.match(chatPrompt("English", "Русский"), /Return JSON matching the schema/);
   assert.match(chatPrompt("English", "Русский"), /Always set "natural" to null/);
   assert.match(chatPrompt("English", "Русский"), /at most 4 items to "corrections"/);
@@ -402,4 +404,29 @@ test("a slip that must be understood is checked in the reply and the hidden note
   const reply = (text: string, meant: string | null) => JSON.stringify({ reply: text, natural: null, corrections: [], misheard: [], meant, speaker: null });
   assert.equal(judge(slip, reply("Совсем малыш! Он уже ходит?", "I want to talk about my son. He is one year old.")).checks["slip understood"], true);
   assert.equal(judge(slip, reply("Похоже, он один дома? Можешь уточнить?", "My son is alone.")).checks["slip understood"], false);
+});
+
+test("from chat prompt v9 the follow-up question is asked for apart, and put after the reply", async () => {
+  const { chatFollowUpSchemaFormat, chatSchemaFor, chatSchemaFormat } = await import("../server/schemas");
+  // v9 on has the question as a field of its own; the versions before it are as they were.
+  assert.equal(chatSchemaFor("v9"), chatFollowUpSchemaFormat);
+  assert.equal(chatSchemaFor("v8"), chatSchemaFormat);
+  assert.ok((chatFollowUpSchemaFormat.schema as any).required.includes("followUp"));
+  assert.ok(!(chatSchemaFormat.schema as any).required.includes("followUp"));
+  const reply = (fields: object) => parseChatReply(JSON.stringify({ reply: "Это здорово.", natural: null, corrections: [], misheard: [], meant: null, speaker: null, ...fields })).text;
+  assert.equal(reply({ followUp: "А что она любит петь?" }), "Это здорово. А что она любит петь?");
+  // Not twice when the reply ends with it anyway, and nothing is added when there is none.
+  assert.equal(reply({ reply: "Это здорово. А что она любит петь?", followUp: "А что она любит петь?" }), "Это здорово. А что она любит петь?");
+  assert.equal(reply({ followUp: null }), "Это здорово.");
+  assert.equal(reply({}), "Это здорово.");
+  // The app asks for that shape of reply in an ordinary chat.
+  const settings = { ...initialSnapshot(false).settings, mode: "api" as const };
+  const request = llmRequestSchema.parse({ action: "generate", settings, messages: [{ id: "m", role: "user", text: "она очень уверена девушка", final: true, createdAt: "2026-12-02T10:00:00.000Z" }] });
+  let body = "";
+  const result: any = await executeLlm(request as any, { openai: "test-secret" }, async (_url, options) => {
+    body = String(options?.body);
+    return Response.json({ output: [{ content: [{ type: "output_text", text: JSON.stringify({ reply: "Здорово, что она такая смелая.", followUp: "А где она выступает?", natural: null, corrections: [], misheard: [], meant: null, speaker: null }) }] }] });
+  });
+  assert.equal(result.text, "Здорово, что она такая смелая. А где она выступает?");
+  assert.match(body, /chat_reply_with_follow_up/);
 });

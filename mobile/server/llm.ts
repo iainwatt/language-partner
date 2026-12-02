@@ -24,6 +24,7 @@ import {
   annotatePrompts,
   annotatePromptVersion,
   chatPrompt,
+  chatPromptVersion,
   drillPrompt,
   startersPrompt,
   themesPrompt,
@@ -45,7 +46,7 @@ import {
 } from "./prompts";
 import {
   casesSchemaFormat,
-  chatSchemaFormat,
+  chatSchemaFor,
   hintsSchemaFormat,
   meaningsSchemaFormat,
   naturalTranslateSchemaFormat,
@@ -457,12 +458,12 @@ function context(input: GenerateRequest) {
           ? (input.videoRecall
             // The questions are done: the learner talks about the video freely,
             // trying to bring in phrases from it, and the coach keeps them talking.
-            ? ` You are their language coach for it. They have been through the questions on it and are now talking about it freely, trying to bring in phrases they met in it. Reply briefly and naturally to what they say, and keep them talking with one short question of your own about the video. Set "question" to null.`
+            ? ` You are their language coach for it. They have been through the questions on it and are now talking about it freely, trying to bring in phrases they met in it. Reply briefly and naturally to what they say, and keep them talking with one short question of your own about the video, in "followUp". Set "question" to null.`
             : ` You are their language coach for it. These questions were prepared for them, in the order of the video: ${JSON.stringify(questions.map((question, index) => ({ number: index + 1, question })))}.` +
               (videoFinished(input)
                 // The learner's turn answers the last of them.
-                ? ` Every one of them has been asked. Say in a sentence whether the learner's answer matches the video, and what was said if it does not, and nothing more: the app moves them on from here. Set "question" to null.`
-                : ` Take the learner through them, one at a time and in order. The app puts the question under your reply as it is written, so do not write it out yourself: set "question" to the number of the one the learner should have next. When they answer, say in a sentence whether it matches the video, and what was said if it does not, and give the number of the next question. If they want to talk about something else, go with them for a few turns at most, setting "question" to null and keeping the talk going yourself, and then come back to the questions.${input.videoAsked?.length ? ` Already asked: ${[...new Set(input.videoAsked)].sort((a, b) => a - b).join(", ")}.` : ""}`))
+                ? ` Every one of them has been asked. Say in a sentence whether the learner's answer matches the video, and what was said if it does not, and nothing more: the app moves them on from here. Set "question" and "followUp" to null.`
+                : ` Take the learner through them, one at a time and in order. The app puts the question under your reply as it is written, so do not write it out yourself: set "question" to the number of the one the learner should have next. When they answer, say in a sentence whether it matches the video, and what was said if it does not, and give the number of the next question, leaving "followUp" null: the question the app shows is the follow-up. If they want to talk about something else, go with them for a few turns at most, setting "question" to null and keeping the talk going with a "followUp" of your own, and then come back to the questions.${input.videoAsked?.length ? ` Already asked: ${[...new Set(input.videoAsked)].sort((a, b) => a - b).join(", ")}.` : ""}`))
           : ` This conversation is a comprehension check on the video, the kind a teacher gives after playing a recording: ask what was said in it, going through it in order. The questions are about the video, not about the learner's own life.` +
             (opening
               ? ` Start with one short question.`
@@ -771,7 +772,7 @@ export async function executeLlm(
         keys,
         transport,
         observeUsage,
-        modelOptions("generate", input.settings.model, undefined, { format: input.grammar ? (prepared ? drillChatSchemaFormat : grammarChatSchemaFormat) : input.video && input.videoQuestions?.length ? videoChatSchemaFormat : chatSchemaFormat, deadlineMs }),
+        modelOptions("generate", input.settings.model, undefined, { format: input.grammar ? (prepared ? drillChatSchemaFormat : grammarChatSchemaFormat) : input.video && input.videoQuestions?.length ? videoChatSchemaFormat : chatSchemaFor(chatPromptVersion), deadlineMs }),
       ),
     );
     // The item goes under the reply as it was written, not as the coach might
@@ -792,8 +793,9 @@ export async function executeLlm(
     const number = reply.question && questions[reply.question - 1] ? reply.question
       : opening && questions.length ? (questions.findIndex((_, index) => !input.videoAsked?.includes(index + 1)) + 1 || 1)
       : undefined;
+    // The prepared question is the follow-up: one of the coach's own does not go in front of it.
     if (number && !flatMatch(reply.text).includes(flatMatch(questions[number - 1])))
-      reply.text = `${reply.text.trim()}\n\n${questions[number - 1]}`.trim();
+      reply.text = `${(reply.withoutFollowUp ?? reply.text).trim()}\n\n${questions[number - 1]}`.trim();
     return {
       text: reply.text,
       ...(given ? { question: given.number } : {}),
