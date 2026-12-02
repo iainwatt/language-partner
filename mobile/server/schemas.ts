@@ -388,3 +388,34 @@ export const themesCheckSchemaFormat: JsonSchemaFormat = {
     additionalProperties: false,
   },
 };
+
+// Conversation starters: for each topic, in order, its questions in both languages.
+export const startersSchemaFormat: JsonSchemaFormat = {
+  name: "conversation_starters",
+  schema: {
+    type: "object",
+    properties: {
+      topics: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            questions: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { native: { type: "string" }, target: { type: "string" } },
+                required: ["native", "target"],
+                additionalProperties: false,
+              },
+            },
+          },
+          required: ["questions"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["topics"],
+    additionalProperties: false,
+  },
+};

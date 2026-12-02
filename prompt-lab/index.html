@@ -202,6 +202,11 @@ function show(index, result) {
         <td>${(word.forms ?? []).map((tag) => `<span class="tag form">${escape(tag)}</span>`).join(" ") || "<span class='tr'>–</span>"}</td></tr>`).join("")}
       </tbody></table>
       <details><summary>Exactly what the model returned</summary><pre>${escape(result.raw)}</pre></details>`;
+  } else if (result.kind === "starters") {
+    out.innerHTML = `
+      <h3>${result.topics.length} topics · ${result.topics.reduce((sum, topic) => sum + topic.questions.length, 0)} questions</h3>
+      ${result.topics.map((topic) => `<h3>${escape(topic.name)} <span class="tr">${topic.kind}</span></h3>${topic.questions.map((item) => `<div class="q">${escape(item.native)}</div><div class="spoken">${escape(item.target)}</div>`).join("") || "<div class='tr'>none written</div>"}`).join("")}
+      <details><summary>Exactly what the model returned</summary><pre>${escape(result.raw)}</pre></details>`;
   } else if (result.kind === "themesCheck") {
     const word = (item) => `<div class="hint"><b>${escape(item.phrase)}</b> <span class="tr">${escape(item.meaning)}</span>${item.general ? ` <span class="chip pass">more general: ${escape(item.general)}</span>` : ""}</div>`;
     const list = (themes) => themes.map((theme) => `<h3>${escape(theme.theme)} <span class="chip ${theme.new ? "fail" : "pass"}">${theme.new ? "new" : "already had"}</span> <span class="tr">${theme.words.length} words</span></h3>${theme.words.map(word).join("")}`).join("");

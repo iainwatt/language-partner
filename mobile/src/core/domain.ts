@@ -1,3 +1,4 @@
+import { startersSchema } from "./starterTypes";
 import { drillItemSchema } from "./drills";
 import { tagsSchema } from "./tags";
 import { roleplayPracticeSchema } from "./roleplayTypes";
@@ -280,6 +281,8 @@ export const snapshotSchema = z.object({
   savedConversations: z.array(savedConversationSchema).default([]),
   stats: statsSchema,
   partnerPractice: practiceCounterSchema.optional(),
+  // Questions to open a new chat with, written once for each lesson and theme.
+  starters: startersSchema.optional(),
 });
 export type Snapshot = z.infer<typeof snapshotSchema>;
 export const id = () =>

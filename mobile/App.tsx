@@ -72,8 +72,10 @@ import { untagged, wordTypesIn, type Tag } from "./src/core/tags";
 import { writingSystem } from "./src/core/domain";
 import { grammarAccentRanges } from "./src/core/grammarAccent";
 import { drillLow, wordsForDrill, type DrillItem } from "./src/core/drills";
-import { recallSources, recallThemes, withoutRecall, withWordsToRecall, wordsOf, wordsOfTheme } from "./src/core/recall";
-import { RecallBox } from "./src/ui/RecallBox";
+import { shuffled, withoutRecall, withWordsToRecall } from "./src/core/recall";
+import { RecallBox, RecallChooser } from "./src/ui/RecallBox";
+import { ChatStarters } from "./src/ui/ChatStarters";
+import { recallTopics, starterBatch, starterRequest, topicsWithoutStarters, withStarters, wordsForKey, type Suggestion } from "./src/core/starters";
 import { knownThemes, themeCounts, themeJobs, themeName, withoutThemes, withThemes } from "./src/core/themes";
 import { audio } from "./src/services/nativeAudio";
 import {
@@ -81,6 +83,7 @@ import {
   replyWithCorrections,
   recalledPhrases,
   findThemes,
+  writeStarters,
   drillItems,
   summarizeConversation,
   translate,
@@ -269,6 +272,9 @@ function LanguagePartner() {
   const [newTheme, setNewTheme] = useState("");
   const [theming, setTheming] = useState<{ done: number; total: number } | null>(null);
   const themingNow = useRef(false);
+  // The screen for choosing words to practise in a chat, and whether starters are being written.
+  const [choosingWords, setChoosingWords] = useState(false);
+  const writingStarters = useRef(false);
   const themedOnOpen = useRef(false);
   const latestSaved = useRef<SavedConversation[]>([]);
   latestSaved.current = data?.savedConversations ?? [];
@@ -326,6 +332,13 @@ function LanguagePartner() {
     themedOnOpen.current = true;
     if (withoutThemes(data.entries).length) void runThemes();
   }, [tab, dictionaryReady, !!data, !!account]);
+  // The questions a new chat suggests are written ahead, for any lesson or
+  // theme that has none yet, whenever a new chat is on screen.
+  const blankChat = data?.conversations.find((chat) => chat.id === data.activeConversationId);
+  const onBlankChat = tab === "chat" && !!blankChat && !blankChat.messages.length && !blankChat.practiceOf && !blankChat.grammar && !blankChat.roleplay && !blankChat.video;
+  useEffect(() => {
+    if (onBlankChat && data && dictionaryReady && account && data.settings.mode === "api") void prepareStarters(blankChat!);
+  }, [onBlankChat, dictionaryReady, !!account, data?.entries.length]);
   function openPaywall() {
     Keyboard.dismiss();
     void audio.pause();
@@ -688,6 +701,39 @@ function LanguagePartner() {
     } finally {
       setBulkTagging(null);
     }
+  }
+  // Have starters written for the lessons and themes that have none, a few at
+  // a time, and keep them. A request that fails is left for the next time.
+  async function prepareStarters(chat: Conversation) {
+    // Called from an effect, so it reads the settings for itself.
+    const settings = managedSettings(data!.settings, !!account);
+    if (writingStarters.current || settings.mode !== "api") return;
+    const waiting = topicsWithoutStarters(recallTopics(data!.savedConversations, data!.conversations, data!.entries, chat), data!.starters ?? {}, chat);
+    if (!waiting.length) return;
+    writingStarters.current = true;
+    try {
+      for (let at = 0; at < waiting.length; at += starterBatch) {
+        const batch = waiting.slice(at, at + starterBatch);
+        const written = await writeStarters(starterRequest(batch), { ...settings, native: chat.native, target: chat.target });
+        await mutate((previous) => ({ ...previous, starters: withStarters(previous.starters ?? {}, batch, written, chat) }));
+      }
+    } catch {} finally {
+      writingStarters.current = false;
+    }
+  }
+  // A suggestion was tapped: ten words of its lesson or theme go in the box,
+  // and the partner opens with the question, in the language being learned.
+  async function startFromSuggestion(suggestion: Suggestion) {
+    if (busy || conversation.messages.length) return;
+    const words = wordsForKey(data!.entries, suggestion.key, conversation);
+    const messageId = id();
+    const text = suggestion.starter.target;
+    await updateChat((item) => (item.messages.length ? item : {
+      ...withWordsToRecall(item, suggestion.kind === "theme" ? shuffled(words) : words, suggestion.key),
+      messages: [{ id: messageId, role: "assistant" as const, text, final: true, createdAt: new Date().toISOString(), ...(settings.mode === "api" ? { provider: settings.provider } : {}) }],
+    }));
+    afterReply(conversation, messageId, text);
+    if (settings.autoSpeak) await audio.play("chat", spokenMessage(text, conversation), conversation.target);
   }
   // Put words into themes, a text at a time: each video or saved conversation
   // with its words, then the words saved on their own. Each text is saved as
@@ -1556,11 +1602,8 @@ function LanguagePartner() {
               && (!!conversation.recall || !conversation.messages.length) && (
               <RecallBox
                 chat={conversation}
-                sources={recallSources(data.savedConversations, data.conversations, data.entries, conversation)}
-                wordsOf={(id) => wordsOf(data.entries, id, conversation)}
-                themes={recallThemes(data.entries, conversation)}
-                wordsOfTheme={(theme) => wordsOfTheme(data.entries, theme, conversation)}
-                onAdd={(words, from) => void updateChat((item) => withWordsToRecall(item, words, from))}
+                canAdd={recallTopics(data.savedConversations, data.conversations, data.entries, conversation).length > 0}
+                onAddMore={() => setChoosingWords(true)}
                 onChange={(fields) => void updateChat((item) => (item.recall ? { ...item, recall: { ...item.recall, ...fields } } : item))}
                 onDismiss={() => void updateChat(withoutRecall)}
               />
@@ -1648,6 +1691,21 @@ function LanguagePartner() {
                       {languageName(conversation.native)} ↔{" "}
                       {languageName(conversation.target)}
                     </Label>
+                    {/* Things a friend might ask, each with one of the learner's lessons or themes behind it.
+                        One starts the chat on it, with ten of that lesson's or theme's words to use. */}
+                    {!conversation.recall && (
+                      <ChatStarters
+                        chat={conversation}
+                        topics={recallTopics(data.savedConversations, data.conversations, data.entries, conversation)}
+                        starters={data.starters ?? {}}
+                        onPick={(suggestion) => void safely(() => startFromSuggestion(suggestion))}
+                      />
+                    )}
+                    {recallTopics(data.savedConversations, data.conversations, data.entries, conversation).length > 0 && (
+                      <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setChoosingWords(true)} style={{ marginTop: 18 }}>
+                        <Label muted style={{ textDecorationLine: "underline" }}>or select some words to practise</Label>
+                      </Pressable>
+                    )}
                   </View>
                 )}
               {conversation.messages.map((message) => (
@@ -2713,6 +2771,20 @@ function LanguagePartner() {
             audioState={audioState}
           />
         )}
+        {choosingWords && tab === "chat" && (() => {
+          const topics = recallTopics(data.savedConversations, data.conversations, data.entries, conversation);
+          const choice = (topic: (typeof topics)[number]) => ({ key: topic.key, name: topic.name, words: topic.words.length });
+          return (
+            <RecallChooser
+              chat={conversation}
+              lessons={topics.filter((topic) => topic.kind === "lesson").map(choice)}
+              themes={topics.filter((topic) => topic.kind === "theme").map(choice)}
+              wordsFor={(key) => wordsForKey(data.entries, key, conversation)}
+              onAdd={(words, from) => void updateChat((item) => withWordsToRecall(item, words, from))}
+              onClose={() => setChoosingWords(false)}
+            />
+          );
+        })()}
         {panel === "lexicon" && activeContext && (
           <ConversationLexiconSheet
             title={activeContext.title}

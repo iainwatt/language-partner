@@ -18,12 +18,12 @@ import { bundledGrammarTopics, grammarPracticeSchema } from "../mobile/src/core/
 import { spokenMessage } from "../mobile/src/core/speechText";
 import { coachHints, readHint, transcriptWithHighlights, videoSchema, type CoachQuestion } from "../mobile/src/core/videos";
 import { chatInstruction, llmRequestSchema, parseKeys } from "../mobile/server/llm";
-import { chatPrompts, chatPromptVersion, drillPrompts, drillPromptVersion, grammarPrompts, grammarPromptVersion, stepPrompts, stepPromptVersion, tagsPrompts, tagsPromptVersion, themesPrompts, themesPromptVersion, themesCheckPrompts, themesCheckPromptVersion } from "../mobile/server/prompts";
+import { chatPrompts, chatPromptVersion, drillPrompts, drillPromptVersion, grammarPrompts, grammarPromptVersion, stepPrompts, stepPromptVersion, tagsPrompts, tagsPromptVersion, themesPrompts, themesPromptVersion, themesCheckPrompts, themesCheckPromptVersion, startersPrompts, startersPromptVersion } from "../mobile/server/prompts";
 import { allTags, knownTags, wordTypes } from "../mobile/src/core/tags";
 import { applyThemesCheck, readThemes, seedThemes, themesCheckMessage, themesMessage, unthemed } from "../mobile/src/core/themes";
 import { drillBatch, itemBlock, lessonForWriter, soundItems, usesWord, wordsForDrill } from "../mobile/src/core/drills";
 import { generate } from "../mobile/server/providers";
-import { chatSchemaFormat, drillItemsSchemaFormat, grammarChatSchemaFormat, videoQuestionsSchemaFormat, wordTagsSchemaFormat, themesSchemaFormat, themesCheckSchemaFormat } from "../mobile/server/schemas";
+import { chatSchemaFormat, drillItemsSchemaFormat, grammarChatSchemaFormat, videoQuestionsSchemaFormat, wordTagsSchemaFormat, themesSchemaFormat, themesCheckSchemaFormat, startersSchemaFormat } from "../mobile/server/schemas";
 import { judge } from "../mobile/evals/checks";
 import { russianCases } from "../mobile/evals/cases.ru";
 import { allVideoCases as russianVideoCases } from "../mobile/evals/video.cases.ru";
@@ -176,6 +176,17 @@ const families = {
     current: themesCheckPromptVersion as string,
     inputs: themeInputs,
     text: (version: Version) => themesCheckPrompts[version as keyof typeof themesCheckPrompts](native, target),
+  },
+  // Questions a friend might ask, to open a new chat on a lesson or a theme.
+  starters: {
+    name: "Conversation starters",
+    versions: Object.keys(startersPrompts),
+    current: startersPromptVersion as string,
+    inputs: [
+      { id: "lessons", name: "Your lessons: every exported text, with some of its saved words", about: "Each video or saved conversation by its title, with the first twelve words saved from it." },
+      { id: "themes", name: "The starter themes, by name alone", about: "In the app a theme comes with a few of its words; here there are none, so this shows what the name alone gives." },
+    ],
+    text: (version: Version) => startersPrompts[version as keyof typeof startersPrompts](native, target),
   },
 };
 type Family = keyof typeof families;
@@ -360,6 +371,30 @@ async function runThemesCheck(prompt: string, input: string) {
   };
 }
 
+// Starters: the topics as the app sends them, twelve to a request.
+function startersRequest(prompt: string, input: string) {
+  const topics = input === "themes"
+    ? seedThemes.map((name) => ({ kind: "theme" as const, name, words: [] as string[] }))
+    : themeTexts().map((item) => ({ kind: "lesson" as const, name: item.title.slice(0, 200), words: item.words.slice(0, 12).map((word) => `${word.phrase} (${word.meaning})`.slice(0, 200)) }));
+  if (!topics.length) throw new Error("There are no texts exported yet.");
+  const model = managedModel("starters");
+  const settings = { ...managedPartner, ...model, mode: "api" as const, native: "en-US", target: "ru-RU", autoSpeak: false };
+  const batches: (typeof topics)[] = [];
+  for (let at = 0; at < topics.length; at += 12) batches.push(topics.slice(at, at + 12));
+  const message = (batch: typeof topics) => JSON.stringify({ topics: batch.map((topic, index) => ({ number: index + 1, ...topic })) });
+  const sent: Sent = { model: settings.model, effort: model.effort, format: startersSchemaFormat.name, instruction: prompt, messages: batches.map((batch) => ({ role: "user", text: message(batch) })) };
+  return { topics, batches, settings, model, message, sent };
+}
+async function runStarters(prompt: string, input: string) {
+  const { topics, batches, settings, model, message, sent } = startersRequest(prompt, input);
+  const raws = await Promise.all(batches.map((batch) => generate(settings, [{ role: "user", text: message(batch) }], prompt, keys(), fetch, undefined, { effort: model.effort, format: startersSchemaFormat })));
+  const questions = raws.flatMap((raw, at) => {
+    const written = (JSON.parse(raw).topics ?? []) as { questions?: { native: string; target: string }[] }[];
+    return batches[at].map((_, index) => written[index]?.questions ?? []);
+  });
+  return { kind: "starters" as const, topics: topics.map((topic, index) => ({ name: topic.name, kind: topic.kind, questions: questions[index] ?? [] })), raw: raws.join("\n"), sent };
+}
+
 // Tagging: the chosen words, in batches of 25 as the app sends them.
 function tagsRequest(prompt: string, input: string) {
   const [id, count] = input.split("|");
@@ -472,7 +507,7 @@ createServer(async (request, response) => {
       if (!family || !family.versions.includes(body.version)) return send(response, 404, { error: "No such prompt." });
       const prompt = typeof body.prompt === "string" && body.prompt.trim() ? body.prompt : family.text(body.version, String(body.input ?? ""));
       if (body.family === "grammar") return send(response, 200, grammarRequest(body.version, prompt, String(body.input ?? ""), [{ role: "user", text: startLesson }], body.custom?.help !== false).sent);
-      return send(response, 200, body.family === "chat" ? chatRequest(body.version, prompt, String(body.input ?? ""), body.custom ?? {}).sent : body.family === "tags" ? tagsRequest(prompt, String(body.input ?? "")).sent : body.family === "drill" ? drillRequest(prompt, String(body.input ?? "")).sent : body.family === "themes" ? themesRequest(prompt, String(body.input ?? "")).sent : body.family === "themesCheck" ? themesCheckRequest(prompt, String(body.input ?? "")).sent : questionsRequest(prompt, String(body.input ?? "")).sent);
+      return send(response, 200, body.family === "chat" ? chatRequest(body.version, prompt, String(body.input ?? ""), body.custom ?? {}).sent : body.family === "tags" ? tagsRequest(prompt, String(body.input ?? "")).sent : body.family === "drill" ? drillRequest(prompt, String(body.input ?? "")).sent : body.family === "themes" ? themesRequest(prompt, String(body.input ?? "")).sent : body.family === "themesCheck" ? themesCheckRequest(prompt, String(body.input ?? "")).sent : body.family === "starters" ? startersRequest(prompt, String(body.input ?? "")).sent : questionsRequest(prompt, String(body.input ?? "")).sent);
     }
     if (request.method === "POST" && url.pathname === "/api/run") {
       const body = await read(request);
@@ -480,7 +515,7 @@ createServer(async (request, response) => {
       if (!family || !family.versions.includes(body.version)) return send(response, 404, { error: "No such prompt." });
       const prompt = typeof body.prompt === "string" && body.prompt.trim() ? body.prompt : family.text(body.version, String(body.input ?? ""));
       const started = Date.now();
-      const result = body.family === "grammar" ? await runGrammar(body.version, prompt, String(body.input ?? ""), String(body.custom?.turn ?? ""), body.custom?.help !== false) : body.family === "chat" ? await runChat(body.version, prompt, String(body.input ?? ""), body.custom ?? {}) : body.family === "tags" ? await runTags(prompt, String(body.input ?? "")) : body.family === "drill" ? await runDrill(prompt, String(body.input ?? "")) : body.family === "themes" ? await runThemes(prompt, String(body.input ?? "")) : body.family === "themesCheck" ? await runThemesCheck(prompt, String(body.input ?? "")) : await runQuestions(prompt, String(body.input ?? ""));
+      const result = body.family === "grammar" ? await runGrammar(body.version, prompt, String(body.input ?? ""), String(body.custom?.turn ?? ""), body.custom?.help !== false) : body.family === "chat" ? await runChat(body.version, prompt, String(body.input ?? ""), body.custom ?? {}) : body.family === "tags" ? await runTags(prompt, String(body.input ?? "")) : body.family === "drill" ? await runDrill(prompt, String(body.input ?? "")) : body.family === "themes" ? await runThemes(prompt, String(body.input ?? "")) : body.family === "themesCheck" ? await runThemesCheck(prompt, String(body.input ?? "")) : body.family === "starters" ? await runStarters(prompt, String(body.input ?? "")) : await runQuestions(prompt, String(body.input ?? ""));
       return send(response, 200, { ...result, seconds: Math.round((Date.now() - started) / 100) / 10 });
     }
     send(response, 404, { error: "Not found." });

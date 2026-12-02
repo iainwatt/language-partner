@@ -25,6 +25,7 @@ import {
   annotatePromptVersion,
   chatPrompt,
   drillPrompt,
+  startersPrompt,
   themesPrompt,
   themesCheckPrompt,
   recallPrompt,
@@ -51,6 +52,7 @@ import {
   questionsSchemaFormat,
   videoChatSchemaFormat,
   drillChatSchemaFormat,
+  startersSchemaFormat,
   themesSchemaFormat,
   themesCheckSchemaFormat,
   recalledSchemaFormat,
@@ -225,6 +227,18 @@ export const llmRequestSchema = z.discriminatedUnion("action", [
     text: z.string().max(16000).default(""),
   }).refine((input) => (input.step === "write" ? !!input.outline : input.step === "rests" ? input.sentences.length > 0 : !!input.text.trim() && (input.step !== "meanings" || input.phrases.length > 0)), {
     message: "This script step is missing what it works from.",
+  }),
+  z.object({
+    // Questions to open a new chat with, for some of the learner's lessons and themes.
+    action: z.literal("starters"),
+    conversationSessionId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/).optional(),
+    trackPractice: z.boolean().optional(),
+    settings,
+    topics: z.array(z.object({
+      kind: z.enum(["lesson", "theme"]),
+      name: z.string().trim().min(1).max(200),
+      words: z.array(z.string().max(200)).max(12),
+    })).min(1).max(20),
   }),
   z.object({
     // The themes some saved words belong to: found, then checked.
@@ -864,6 +878,28 @@ export async function executeLlm(
     return { text: raw.trim() };
   }
   const speaker = input.settings.speaker ? (input.settings.speaker === "male" ? "a man" : "a woman") : undefined;
+  if (input.action === "starters") {
+    const written = await generate(
+      input.settings,
+      [{ role: "user", text: JSON.stringify({ topics: input.topics.map((topic, index) => ({ number: index + 1, ...topic })) }) }],
+      startersPrompt(languageName(input.settings.native), languageName(input.settings.target)),
+      keys, transport, observeUsage,
+      modelOptions("starters", input.settings.model, undefined, { format: startersSchemaFormat, deadlineMs: Date.now() + WRITER_DEADLINE_MS }),
+    );
+    // One list for each topic, in order. A topic the answer leaves out, or a question missing a language, gets none.
+    const starters: { native: string; target: string }[][] = input.topics.map(() => []);
+    try {
+      const parsed = JSON.parse(written.trim()) as { topics?: { questions?: { native?: unknown; target?: unknown }[] }[] };
+      (Array.isArray(parsed.topics) ? parsed.topics : []).slice(0, starters.length).forEach((topic, index) => {
+        starters[index] = (Array.isArray(topic?.questions) ? topic.questions : [])
+          .filter((item): item is { native: string; target: string } => typeof item?.native === "string" && !!item.native.trim() && typeof item?.target === "string" && !!item.target.trim())
+          .map((item) => ({ native: item.native.trim().slice(0, 300), target: item.target.trim().slice(0, 300) }))
+          .slice(0, 4);
+      });
+    } catch {}
+    if (!starters.some((list) => list.length)) throw new Error("The suggestions could not be written. Please try again.");
+    return { starters };
+  }
   // Finding the themes and checking them are two requests from the app, not
   // one: together they ran past the time a request is allowed.
   if (input.action === "themes") {

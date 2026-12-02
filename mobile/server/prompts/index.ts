@@ -25,6 +25,7 @@ import { translatePromptV1 } from "./translate.v1";
 import { reviewPromptV0 } from "./review.v0";
 import { reviewPromptV1 } from "./review.v1";
 import { tagsPromptV0 } from "./tags.v0";
+import { startersPromptV0 } from "./starters.v0";
 import { themesPromptV0 } from "./themes.v0";
 import { themesCheckPromptV0 } from "./themesCheck.v0";
 import { annotateV0 } from "./annotate.v0";
@@ -151,6 +152,10 @@ export const themesPrompt = themesPrompts[themesPromptVersion];
 export const themesCheckPrompts = { v0: themesCheckPromptV0 };
 export const themesCheckPromptVersion: keyof typeof themesCheckPrompts = "v0";
 export const themesCheckPrompt = themesCheckPrompts[themesCheckPromptVersion];
+// Questions a friend might ask, to open a new chat on one of the learner's lessons or themes.
+export const startersPrompts = { v0: startersPromptV0 };
+export const startersPromptVersion: keyof typeof startersPrompts = "v0";
+export const startersPrompt = startersPrompts[startersPromptVersion];
 export const tagsPrompts = { v0: tagsPromptV0 };
 export const tagsPromptVersion: keyof typeof tagsPrompts = "v0";
 export const tagsPrompt = tagsPrompts[tagsPromptVersion];

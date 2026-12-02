@@ -117,6 +117,12 @@ export async function videoQuestions(
     ...(asked.length ? { asked: asked.slice(-60).map((question) => question.slice(0, 600)) } : {}),
   }, writerTimeout)).videoQuestions ?? [];
 }
+// Questions to open a new chat with, for some lessons and themes: a list for each, in order.
+export async function writeStarters(topics: { kind: "lesson" | "theme"; name: string; words: string[] }[], settings: Settings): Promise<{ native: string; target: string }[][]> {
+  if (settings.mode !== "api" || !topics.length) return topics.map(() => []);
+  const written = (await call<{ starters?: { native: string; target: string }[][] }>({ action: "starters", settings, topics: topics.slice(0, 20) }, writerTimeout)).starters ?? [];
+  return topics.map((_, index) => (Array.isArray(written[index]) ? written[index] : []));
+}
 // The themes some saved words belong to, and for a phrase tied to its text a
 // more general form: one list and one form (or none) for each word, in order.
 export async function findThemes(text: string, words: { phrase: string; meaning: string }[], themes: string[], settings: Settings): Promise<{ themes: string[][]; general: (string | null)[] }> {
