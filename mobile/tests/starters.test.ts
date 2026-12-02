@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { makeConversation, saveEntry, snapshotSchema, initialSnapshot, type Entry } from "../src/core/domain";
-import { recallTopics, starterRequest, suggestions, topicsWithoutStarters, withStarters, wordsForKey } from "../src/core/starters";
+import { everySuggestion, recallTopics, starterRequest, suggestions, suggestionsAsText, topicsWithoutStarters, withStarters, wordsForKey } from "../src/core/starters";
 import { executeLlm, llmRequestSchema } from "../server/llm";
 import { startersPrompt } from "../server/prompts";
 
@@ -50,6 +50,10 @@ test("a new chat suggests things to talk about, each with a lesson or theme behi
   const offered = suggestions(topics, starters, chat, () => 0);
   assert.deepEqual(offered.map((item) => item.key).sort(), ["theme:money and business", "theme:summer camps", "video-camps"]);
   assert.equal(offered.find((item) => item.key === "video-camps")!.starter.target, "Did you ever go to camp? по-русски");
+  // Every question can be read through, and sent as text, each with what it is for.
+  const every = everySuggestion(topics, starters, chat);
+  assert.deepEqual(every.map((item) => item.key), ["video-camps", "theme:summer camps", "theme:money and business"]);
+  assert.equal(suggestionsAsText(every).split("\n\n")[0], "1. [lesson: Пионерские лагеря]\nDid you ever go to camp?\nDid you ever go to camp? по-русски");
   // Another pair of languages has its own.
   assert.deepEqual(suggestions(topics, starters, { native: "en-US", target: "es-ES" }), []);
 

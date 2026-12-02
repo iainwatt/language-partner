@@ -60,6 +60,14 @@ export function suggestions(topics: StarterTopic[], starters: Starters, chat: Pi
   }
   return all;
 }
+// Every question there is, topic by topic in the order of the topics, for reading through them all.
+export function everySuggestion(topics: StarterTopic[], starters: Starters, chat: Pick<Conversation, "native" | "target">): Suggestion[] {
+  return topics.flatMap((topic) => (starters[starterKey(topic, chat)] ?? []).map((starter): Suggestion => ({ key: topic.key, kind: topic.kind, name: topic.name, starter })));
+}
+// The same as text, numbered, to send somewhere: each with what it is for and both languages.
+export function suggestionsAsText(all: Suggestion[]): string {
+  return all.map((item, index) => `${index + 1}. [${item.kind}: ${item.name}]\n${item.starter.native}\n${item.starter.target}`).join("\n\n");
+}
 // What the writer of starters is told about a topic: what it is, and a few of its words.
 export function starterRequest(topics: StarterTopic[]): { kind: "lesson" | "theme"; name: string; words: string[] }[] {
   return topics.map((topic) => ({ kind: topic.kind, name: topic.name.slice(0, 200), words: topic.words.slice(0, 12).map((word) => `${word.phrase} (${word.meaning})`.slice(0, 200)) }));
